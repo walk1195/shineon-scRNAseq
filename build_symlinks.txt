@@ -1,0 +1,25 @@
+#!/bin/bash
+
+# Paths
+PROJECT_DIR="/projects/standard/modianoj/shared/walk1195/shineon/Cellranger_Out"
+CELLRANGER_DIR="/projects/standard/modianoj/shared/RIS_Analysis/scRNA_sarcoma/Cellranger_Output/CanFam4_Y"
+
+# List of CellRanger output folder names
+SAMPLES=(
+    "cellranger_Modiano_039_Q1016_FL"
+    "cellranger_Modiano_039_Q1019_FL"
+    "cellranger_Modiano_039_Q3016_FL"
+    "cellranger_Modiano_053_DHSA_2104_FL"
+    "cellranger_Modiano_053_DOS_2101_FL"
+    "cellranger_Modiano_061_K9_WBC_Dog_1_YP_GEX"
+    "cellranger_Modiano_064_K9_WBC_141517_GEX_FL"
+    "cellranger_Modiano_064_K9_WBC_1832517_GEX_FL"
+)
+
+# Loop and create symlinks
+for SAMPLE in "${SAMPLES[@]}"; do
+    ln -s "${CELLRANGER_DIR}/${SAMPLE}" "${PROJECT_DIR}/${SAMPLE}"
+    echo "Created symlink for ${SAMPLE}"
+done
+
+echo "Done!"

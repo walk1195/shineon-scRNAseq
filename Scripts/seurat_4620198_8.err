@@ -1,0 +1,472 @@
+── Attaching core tidyverse packages ──────────────────────── tidyverse 2.0.0 ──
+✔ dplyr     1.1.4     ✔ readr     2.1.5
+✔ forcats   1.0.0     ✔ stringr   1.5.2
+✔ lubridate 1.9.4     ✔ tibble    3.3.0
+✔ purrr     1.1.0     ✔ tidyr     1.3.1
+── Conflicts ────────────────────────────────────────── tidyverse_conflicts() ──
+✖ dplyr::filter() masks stats::filter()
+✖ dplyr::lag()    masks stats::lag()
+ℹ Use the conflicted package (<http://conflicted.r-lib.org/>) to force all conflicts to become errors
+Loading required package: SeuratObject
+Loading required package: sp
+Warning: future: Ignoring invalid number of processes specified in command-line option: -p Project_053
+
+Attaching package: ‘SeuratObject’
+
+The following objects are masked from ‘package:base’:
+
+    intersect, t
+
+Warning message:
+In parseCmdArgs() : NAs introduced by coercion
+
+Attaching package: ‘scales’
+
+The following object is masked from ‘package:purrr’:
+
+    discard
+
+The following object is masked from ‘package:readr’:
+
+    col_factor
+
+Loading required package: ggraph
+
+Attaching package: ‘ggraph’
+
+The following object is masked from ‘package:sp’:
+
+    geometry
+
+Loading required package: SummarizedExperiment
+Loading required package: MatrixGenerics
+Loading required package: matrixStats
+
+Attaching package: ‘matrixStats’
+
+The following object is masked from ‘package:dplyr’:
+
+    count
+
+
+Attaching package: ‘MatrixGenerics’
+
+The following objects are masked from ‘package:matrixStats’:
+
+    colAlls, colAnyNAs, colAnys, colAvgsPerRowSet, colCollapse,
+    colCounts, colCummaxs, colCummins, colCumprods, colCumsums,
+    colDiffs, colIQRDiffs, colIQRs, colLogSumExps, colMadDiffs,
+    colMads, colMaxs, colMeans2, colMedians, colMins, colOrderStats,
+    colProds, colQuantiles, colRanges, colRanks, colSdDiffs, colSds,
+    colSums2, colTabulates, colVarDiffs, colVars, colWeightedMads,
+    colWeightedMeans, colWeightedMedians, colWeightedSds,
+    colWeightedVars, rowAlls, rowAnyNAs, rowAnys, rowAvgsPerColSet,
+    rowCollapse, rowCounts, rowCummaxs, rowCummins, rowCumprods,
+    rowCumsums, rowDiffs, rowIQRDiffs, rowIQRs, rowLogSumExps,
+    rowMadDiffs, rowMads, rowMaxs, rowMeans2, rowMedians, rowMins,
+    rowOrderStats, rowProds, rowQuantiles, rowRanges, rowRanks,
+    rowSdDiffs, rowSds, rowSums2, rowTabulates, rowVarDiffs, rowVars,
+    rowWeightedMads, rowWeightedMeans, rowWeightedMedians,
+    rowWeightedSds, rowWeightedVars
+
+Loading required package: GenomicRanges
+Loading required package: stats4
+Loading required package: BiocGenerics
+
+Attaching package: ‘BiocGenerics’
+
+The following object is masked from ‘package:SeuratObject’:
+
+    intersect
+
+The following objects are masked from ‘package:lubridate’:
+
+    intersect, setdiff, union
+
+The following objects are masked from ‘package:dplyr’:
+
+    combine, intersect, setdiff, union
+
+The following objects are masked from ‘package:stats’:
+
+    IQR, mad, sd, var, xtabs
+
+The following objects are masked from ‘package:base’:
+
+    anyDuplicated, aperm, append, as.data.frame, basename, cbind,
+    colnames, dirname, do.call, duplicated, eval, evalq, Filter, Find,
+    get, grep, grepl, intersect, is.unsorted, lapply, Map, mapply,
+    match, mget, order, paste, pmax, pmax.int, pmin, pmin.int,
+    Position, rank, rbind, Reduce, rownames, sapply, saveRDS, setdiff,
+    table, tapply, union, unique, unsplit, which.max, which.min
+
+Loading required package: S4Vectors
+
+Attaching package: ‘S4Vectors’
+
+The following objects are masked from ‘package:lubridate’:
+
+    second, second<-
+
+The following objects are masked from ‘package:dplyr’:
+
+    first, rename
+
+The following object is masked from ‘package:tidyr’:
+
+    expand
+
+The following object is masked from ‘package:utils’:
+
+    findMatches
+
+The following objects are masked from ‘package:base’:
+
+    expand.grid, I, unname
+
+Loading required package: IRanges
+
+Attaching package: ‘IRanges’
+
+The following object is masked from ‘package:sp’:
+
+    %over%
+
+The following object is masked from ‘package:lubridate’:
+
+    %within%
+
+The following objects are masked from ‘package:dplyr’:
+
+    collapse, desc, slice
+
+The following object is masked from ‘package:purrr’:
+
+    reduce
+
+Loading required package: GenomeInfoDb
+Loading required package: Biobase
+Welcome to Bioconductor
+
+    Vignettes contain introductory material; view with
+    'browseVignettes()'. To cite Bioconductor, see
+    'citation("Biobase")', and for packages 'citation("pkgname")'.
+
+
+Attaching package: ‘Biobase’
+
+The following object is masked from ‘package:MatrixGenerics’:
+
+    rowMedians
+
+The following objects are masked from ‘package:matrixStats’:
+
+    anyMissing, rowMedians
+
+
+Attaching package: ‘SummarizedExperiment’
+
+The following object is masked from ‘package:Seurat’:
+
+    Assays
+
+The following object is masked from ‘package:SeuratObject’:
+
+    Assays
+
+
+Attaching package: ‘SingleR’
+
+The following objects are masked from ‘package:celldex’:
+
+    BlueprintEncodeData, DatabaseImmuneCellExpressionData,
+    HumanPrimaryCellAtlasData, ImmGenData, MonacoImmuneData,
+    MouseRNAseqData, NovershternHematopoieticData
+
+Loading required package: SingleCellExperiment
+Loading required package: scuttle
+Loading required package: ggrepel
+
+clusterProfiler v4.14.6 Learn more at https://yulab-smu.top/contribution-knowledge-mining/
+
+Please cite:
+
+G Yu. Thirteen years of clusterProfiler. The Innovation. 2024,
+5(6):100722
+
+Attaching package: ‘clusterProfiler’
+
+The following object is masked from ‘package:IRanges’:
+
+    slice
+
+The following object is masked from ‘package:S4Vectors’:
+
+    rename
+
+The following object is masked from ‘package:purrr’:
+
+    simplify
+
+The following object is masked from ‘package:stats’:
+
+    filter
+
+enrichplot v1.26.6 Learn more at https://yulab-smu.top/contribution-knowledge-mining/
+
+Please cite:
+
+G Yu. Thirteen years of clusterProfiler. The Innovation. 2024,
+5(6):100722
+
+Attaching package: ‘enrichplot’
+
+The following object is masked from ‘package:ggpubr’:
+
+    color_palette
+
+Normalizing layer: counts
+Performing log-normalization
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+Finding variable features for layer counts
+Calculating gene variances
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+Calculating feature variances of standardized and clipped values
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+Warning message:
+`aes_string()` was deprecated in ggplot2 3.0.0.
+ℹ Please use tidy evaluation idioms with `aes()`.
+ℹ See also `vignette("ggplot2-in-packages")` for more information.
+ℹ The deprecated feature was likely used in the Seurat package.
+  Please report the issue at <https://github.com/satijalab/seurat/issues>. 
+When using repel, set xnudge and ynudge to 0 for optimal results
+Warning messages:
+1: In scale_x_log10() : log-10 transformation introduced infinite values.
+2: In scale_x_log10() : log-10 transformation introduced infinite values.
+3: ggrepel: 4 unlabeled data points (too many overlaps). Consider increasing max.overlaps 
+Centering and scaling data matrix
+  |                                                                              |                                                                      |   0%  |                                                                              |=======================                                               |  33%  |                                                                              |===============================================                       |  67%  |                                                                              |======================================================================| 100%
+PC_ 1 
+Positive:  DPYD, TYROBP, S100A9, LOC119879118, RGS2, S100A12, PLA2G7, S100A8, LST1, GGH 
+	   MEGF9, PGD, C9H17orf64, CSF3R, IGSF6, CEACAM28, FCER1G, GADD45A, PADI4, MSRB1 
+	   MCTP1, FCGR1A, CDA, SPI1, SERPINA1, LOC119877532, FTH1, LOC612471, FRY, CFD 
+Negative:  TMSB10, CD74, AFF3, HLA-DRB1, MT-ND1, MIF, PPIA, NPM1, RACK1, SNRPG 
+	   NUCKS1, LRBA, NAP1L1, ANKRD28, NCL, PDCD4, HSP90AB1, KCNQ5, CD3D, ADK 
+	   FHIT, SPCS1, CD79A, BCL2, SET, LOC483396, HNRNPA1, UBE2E2, LDHB, LOC100856137 
+PC_ 2 
+Positive:  SLC8A1, TCF7L2, CSF1R, CD86, DOCK1, EPB41L3, LOC100686047, LRMDA, ABCA6, CTSS 
+	   BPI, LOC100686511, MPEG1, LRP1, NRG1, HNMT, ARHGAP22, NLRP1, TMEM51, LOC607874 
+	   IL31RA, PID1, NAV1, CCDC88A, SLC46A2, FGF10, CD1A8, LYZ, STING1, MAFB 
+Negative:  LOC607937, CD3E, INPP4B, CAMK4, SCML4, CD3G, IL7R, THEMIS, PRKCH, DOCK3 
+	   CD4, CD226, CD7, CBLB, ITK, STAT4, MLLT3, LCK, GPR162, LOC119866906 
+	   LOC100686073, LAT, LEF1, ITGA1, CD6, CSF3R, ZAP70, SFMBT2, GZMK, TCF7 
+PC_ 3 
+Positive:  LOC490269, BANK1, EBF1, ARHGAP24, BCL11A, PAX5, CD79B, MEF2C, WDFY4, MS4A1 
+	   RALGPS2, TNFRSF13C, HDAC9, CD22, CD19, DENND5B, BLNK, PCNX2, TCF4, FCRLA 
+	   PLD4, SWAP70, CYB561A3, SEMA7A, GSAP, PLCG2, VPREB3, LOC484343, SPIB, LAMP3 
+Negative:  SLC9A9, CD3E, LOC607937, S100A6, INPP4B, CD3G, PRKCH, CAMK4, IL7R, LOC100686073 
+	   S100A4, CD7, STAT4, CBLB, CD226, LOC119866906, LCK, S100A10, THEMIS, ITK 
+	   GIMAP8, GPX1, MLLT3, ITGA1, SCML4, LAT, DOCK3, TCF7, SNTB1, CRIP1 
+PC_ 4 
+Positive:  SPC24, PCLAF, UBE2C, TOP2A, ACTG1, NCAPG, KIF11, MKI67, CFL1, NUF2 
+	   CENPF, TXN, IQGAP3, BIRC5, ENO1, HMGN2, LOC119863903, H2AZ1, GTSE1, STMN1 
+	   BUB1B, PPIA, LOC119866377, DLGAP5, CCNB2, CAMP, LOC475113, CA6, LAMTOR5, TPX2 
+Negative:  PARP8, SLC8A1, TCF7L2, NR3C2, SLC9A9, TRPS1, EPB41L3, PID1, UVRAG, DOCK4 
+	   APBA1, STARD13, SBF2, ARHGAP22, TRIO, LRP1, RNF150, STAB1, LRBA, DOCK1 
+	   CTNND1, SCFD2, PLXND1, LOC484897, FNDC3B, PRKN, MEF2A, NEDD4L, CHN2, QKI 
+PC_ 5 
+Positive:  SYNE1, MMP8, LOC475113, PDE4D, LTF, PLCB1, CD177, UBE2E2, VAV3, AFF3 
+	   HK3, UVRAG, FADS1, MMP9, PSD3, CA6, RUNX1, CAMP, ERG, LOC481834 
+	   PLXDC2, TRPS1, LRBA, JAZF1, BDH1, GBE1, TRIO, PIP4K2A, LYZ, PGLYRP1 
+Negative:  C1QB, C1QA, C1QC, CD5L, CCL14, FXYD6, FTL, VCAM1, SPIC, LOC607874 
+	   SELENOP, CREG1, AIF1, LOC490399, LOC484897, FTH1, TIMD4, MSR1, MDK, PCOLCE2 
+	   MPEG1, RNASET2, CD163, FCGRT, SIGLEC11, LOC119877610, PLVAP, PPIB, CTSS, CD68 
+Computing nearest neighbor graph
+Computing SNN
+Warning: The default method for RunUMAP has changed from calling Python UMAP via reticulate to the R-native UWOT using the cosine metric
+To use Python UMAP via reticulate, set umap.method to 'umap-learn' and metric to 'correlation'
+This message will be shown once per session
+18:19:17 UMAP embedding parameters a = 0.9922 b = 1.112
+18:19:17 Read 2394 rows and found 15 numeric columns
+18:19:17 Using Annoy for neighbor search, n_neighbors = 30
+18:19:17 Building Annoy index with metric = cosine, n_trees = 50
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+18:19:17 Writing NN index file to temp file /tmp/Rtmp3DuNS1/file3bbd742c6da330
+18:19:17 Searching Annoy index using 1 thread, search_k = 3000
+18:19:18 Annoy recall = 100%
+18:19:19 Commencing smooth kNN distance calibration using 1 thread with target n_neighbors = 30
+18:19:21 Initializing from normalized Laplacian + noise (using RSpectra)
+18:19:21 Commencing optimization for 500 epochs, with 89516 positive edges
+18:19:21 Using rng type: pcg
+Using method 'umap'
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+18:19:25 Optimization finished
+Computing nearest neighbor graph
+Computing SNN
+18:19:33 UMAP embedding parameters a = 0.9922 b = 1.112
+18:19:33 Read 2394 rows and found 20 numeric columns
+18:19:33 Using Annoy for neighbor search, n_neighbors = 30
+18:19:33 Building Annoy index with metric = cosine, n_trees = 50
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+18:19:33 Writing NN index file to temp file /tmp/Rtmp3DuNS1/file3bbd7463ba7e6f
+18:19:33 Searching Annoy index using 1 thread, search_k = 3000
+18:19:34 Annoy recall = 100%
+18:19:35 Commencing smooth kNN distance calibration using 1 thread with target n_neighbors = 30
+18:19:37 Initializing from normalized Laplacian + noise (using RSpectra)
+18:19:37 Commencing optimization for 500 epochs, with 89854 positive edges
+18:19:37 Using rng type: pcg
+Using method 'umap'
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+18:19:40 Optimization finished
+Computing nearest neighbor graph
+Computing SNN
+18:19:47 UMAP embedding parameters a = 0.9922 b = 1.112
+18:19:47 Read 2394 rows and found 25 numeric columns
+18:19:47 Using Annoy for neighbor search, n_neighbors = 30
+18:19:47 Building Annoy index with metric = cosine, n_trees = 50
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+18:19:47 Writing NN index file to temp file /tmp/Rtmp3DuNS1/file3bbd747e9ca1ee
+18:19:47 Searching Annoy index using 1 thread, search_k = 3000
+18:19:48 Annoy recall = 100%
+18:19:49 Commencing smooth kNN distance calibration using 1 thread with target n_neighbors = 30
+18:19:51 Initializing from normalized Laplacian + noise (using RSpectra)
+18:19:51 Commencing optimization for 500 epochs, with 90566 positive edges
+18:19:51 Using rng type: pcg
+Using method 'umap'
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+18:19:54 Optimization finished
+Computing nearest neighbor graph
+Computing SNN
+18:20:02 UMAP embedding parameters a = 0.9922 b = 1.112
+18:20:02 Read 2394 rows and found 30 numeric columns
+18:20:02 Using Annoy for neighbor search, n_neighbors = 30
+18:20:02 Building Annoy index with metric = cosine, n_trees = 50
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+18:20:02 Writing NN index file to temp file /tmp/Rtmp3DuNS1/file3bbd7431fa81d6
+18:20:02 Searching Annoy index using 1 thread, search_k = 3000
+18:20:03 Annoy recall = 100%
+18:20:04 Commencing smooth kNN distance calibration using 1 thread with target n_neighbors = 30
+18:20:06 Initializing from normalized Laplacian + noise (using RSpectra)
+18:20:06 Commencing optimization for 500 epochs, with 91180 positive edges
+18:20:06 Using rng type: pcg
+Using method 'umap'
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+18:20:09 Optimization finished
+Computing nearest neighbor graph
+Computing SNN
+18:20:17 UMAP embedding parameters a = 0.9922 b = 1.112
+18:20:17 Read 2394 rows and found 25 numeric columns
+18:20:17 Using Annoy for neighbor search, n_neighbors = 30
+18:20:17 Building Annoy index with metric = cosine, n_trees = 50
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+18:20:17 Writing NN index file to temp file /tmp/Rtmp3DuNS1/file3bbd745c4960c2
+18:20:17 Searching Annoy index using 1 thread, search_k = 3000
+18:20:18 Annoy recall = 100%
+18:20:19 Commencing smooth kNN distance calibration using 1 thread with target n_neighbors = 30
+18:20:22 Initializing from normalized Laplacian + noise (using RSpectra)
+18:20:22 Commencing optimization for 500 epochs, with 90566 positive edges
+18:20:22 Using rng type: pcg
+Using method 'umap'
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+18:20:25 Optimization finished
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+0%   10   20   30   40   50   60   70   80   90   100%
+[----|----|----|----|----|----|----|----|----|----|
+**************************************************|
+There were 17 warnings (use warnings() to see them)
+Clustering finished. Saving progress...
+Clustered object saved.
+Generating QC plots after clustering...
+Warning message:
+The `slot` argument of `FetchData()` is deprecated as of SeuratObject 5.0.0.
+ℹ Please use the `layer` argument instead.
+ℹ The deprecated feature was likely used in the Seurat package.
+  Please report the issue at <https://github.com/satijalab/seurat/issues>. 
+Running SingleR Automated Annotation...
+Warning messages:
+1: `PackageCheck()` was deprecated in SeuratObject 5.0.0.
+ℹ Please use `rlang::check_installed()` instead.
+ℹ The deprecated feature was likely used in the Seurat package.
+  Please report the issue at <https://github.com/satijalab/seurat/issues>. 
+2: The `slot` argument of `GetAssayData()` is deprecated as of SeuratObject 5.0.0.
+ℹ Please use the `layer` argument instead.
+ℹ The deprecated feature was likely used in the Seurat package.
+  Please report the issue at <https://github.com/satijalab/seurat/issues>. 
+SingleR annotation finished. Saving progress...
+Annotated object saved.

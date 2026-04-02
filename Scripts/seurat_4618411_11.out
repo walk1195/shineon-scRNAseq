@@ -1,0 +1,180 @@
+WBC_02
+Project_064
+PBMC
+Healthy
+           used  (Mb) gc trigger (Mb) max used  (Mb)
+Ncells 11729157 626.5   20166121 1077 16507365 881.6
+Vcells 20542826 156.8   31841640  243 26440602 201.8
+Modularity Optimizer version 1.3.0 by Ludo Waltman and Nees Jan van Eck
+
+Number of nodes: 13240
+Number of edges: 461739
+
+Running Louvain algorithm...
+Maximum modularity in 10 random starts: 0.9950
+Number of communities: 5
+Elapsed time: 2 seconds
+Modularity Optimizer version 1.3.0 by Ludo Waltman and Nees Jan van Eck
+
+Number of nodes: 13240
+Number of edges: 461739
+
+Running Louvain algorithm...
+Maximum modularity in 10 random starts: 0.9913
+Number of communities: 7
+Elapsed time: 2 seconds
+Modularity Optimizer version 1.3.0 by Ludo Waltman and Nees Jan van Eck
+
+Number of nodes: 13240
+Number of edges: 461739
+
+Running Louvain algorithm...
+Maximum modularity in 10 random starts: 0.9877
+Number of communities: 7
+Elapsed time: 2 seconds
+Modularity Optimizer version 1.3.0 by Ludo Waltman and Nees Jan van Eck
+
+Number of nodes: 13240
+Number of edges: 461739
+
+Running Louvain algorithm...
+Maximum modularity in 10 random starts: 0.9842
+Number of communities: 8
+Elapsed time: 2 seconds
+Modularity Optimizer version 1.3.0 by Ludo Waltman and Nees Jan van Eck
+
+Number of nodes: 13240
+Number of edges: 461739
+
+Running Louvain algorithm...
+Maximum modularity in 10 random starts: 0.9807
+Number of communities: 8
+Elapsed time: 2 seconds
+Modularity Optimizer version 1.3.0 by Ludo Waltman and Nees Jan van Eck
+
+Number of nodes: 13240
+Number of edges: 461739
+
+Running Louvain algorithm...
+Maximum modularity in 10 random starts: 0.9776
+Number of communities: 8
+Elapsed time: 2 seconds
+Modularity Optimizer version 1.3.0 by Ludo Waltman and Nees Jan van Eck
+
+Number of nodes: 13240
+Number of edges: 461739
+
+Running Louvain algorithm...
+Maximum modularity in 10 random starts: 0.9745
+Number of communities: 8
+Elapsed time: 2 seconds
+Modularity Optimizer version 1.3.0 by Ludo Waltman and Nees Jan van Eck
+
+Number of nodes: 13240
+Number of edges: 461739
+
+Running Louvain algorithm...
+Maximum modularity in 10 random starts: 0.9714
+Number of communities: 8
+Elapsed time: 2 seconds
+Modularity Optimizer version 1.3.0 by Ludo Waltman and Nees Jan van Eck
+
+Number of nodes: 13240
+Number of edges: 461739
+
+Running Louvain algorithm...
+Maximum modularity in 10 random starts: 0.9683
+Number of communities: 8
+Elapsed time: 2 seconds
+Modularity Optimizer version 1.3.0 by Ludo Waltman and Nees Jan van Eck
+
+Number of nodes: 13240
+Number of edges: 461739
+
+Running Louvain algorithm...
+Maximum modularity in 10 random starts: 0.9653
+Number of communities: 9
+Elapsed time: 2 seconds
+Modularity Optimizer version 1.3.0 by Ludo Waltman and Nees Jan van Eck
+
+Number of nodes: 13240
+Number of edges: 461739
+
+Running Louvain algorithm...
+Maximum modularity in 10 random starts: 0.9503
+Number of communities: 10
+Elapsed time: 2 seconds
+Modularity Optimizer version 1.3.0 by Ludo Waltman and Nees Jan van Eck
+
+Number of nodes: 13240
+Number of edges: 461739
+
+Running Louvain algorithm...
+Maximum modularity in 10 random starts: 0.9357
+Number of communities: 11
+Elapsed time: 2 seconds
+Modularity Optimizer version 1.3.0 by Ludo Waltman and Nees Jan van Eck
+
+Number of nodes: 13240
+Number of edges: 461739
+
+Running Louvain algorithm...
+Maximum modularity in 10 random starts: 0.9211
+Number of communities: 11
+Elapsed time: 2 seconds
+Modularity Optimizer version 1.3.0 by Ludo Waltman and Nees Jan van Eck
+
+Number of nodes: 13240
+Number of edges: 461739
+
+Running Louvain algorithm...
+Maximum modularity in 10 random starts: 0.9096
+Number of communities: 11
+Elapsed time: 2 seconds
+Modularity Optimizer version 1.3.0 by Ludo Waltman and Nees Jan van Eck
+
+Number of nodes: 13240
+Number of edges: 461739
+
+Running Louvain algorithm...
+Maximum modularity in 10 random starts: 0.8993
+Number of communities: 12
+Elapsed time: 2 seconds
+Modularity Optimizer version 1.3.0 by Ludo Waltman and Nees Jan van Eck
+
+Number of nodes: 13240
+Number of edges: 461739
+
+Running Louvain algorithm...
+Maximum modularity in 10 random starts: 0.8905
+Number of communities: 12
+Elapsed time: 2 seconds
+Modularity Optimizer version 1.3.0 by Ludo Waltman and Nees Jan van Eck
+
+Number of nodes: 13240
+Number of edges: 461739
+
+Running Louvain algorithm...
+Maximum modularity in 10 random starts: 0.8830
+Number of communities: 13
+Elapsed time: 2 seconds
+Modularity Optimizer version 1.3.0 by Ludo Waltman and Nees Jan van Eck
+
+Number of nodes: 13240
+Number of edges: 461739
+
+Running Louvain algorithm...
+Maximum modularity in 10 random starts: 0.8772
+Number of communities: 15
+Elapsed time: 2 seconds
+[1] 13041
+[1] 12858
+[1] 12799
+png 
+  3 
+png 
+  3 
+png 
+  3 
+png 
+  3 
