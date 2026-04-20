@@ -30,6 +30,8 @@ library(clusterProfiler) # for GO analysis
 library(biomaRt) # for gene symbol conversions
 library(enrichplot) # for pathway results visualizations
 library(pheatmap) # for metacell heatmap
+library(infercnv) # for cnv detection
+library(scibet)
 
 # Params
 options(future.globals.maxSize = 4 * 1024^3)  # Set to 4 GB
@@ -38,14 +40,14 @@ gc() # free up memory
 # ------------------------------------------------------
 # Set paths
 # ------------------------------------------------------
-projDir <- paste0("/projects/standard/modianoj/shared/walk1195/shineon/")
-objDir <- paste0("/projects/standard/modianoj/shared/walk1195/shineon/Objects/")
+projDir <- getwd()
+objDir <- "Objects/"
 
 # ------------------------------------------------------
 # Read in processed data
 # ------------------------------------------------------
 # Read in sample list
-samples <- readLines(paste0(projDir, 'samples.txt'))
+samples <- readLines(paste0(projDir, '/samples.txt'))
 
 # Set named color vector
 custom_palette <- c('#8dd3c7', '#fb8072', '#bebada', '#fdb462', '#596bc7', '#bbe473', '#bc80bd', '#a3ceee', '#73b064', '#fccde5', '#c0511d', '#ffe954')
@@ -58,10 +60,20 @@ for (sample in samples) {
   objects[[sample]] <- s1
 }
 
+# ------------------------------------------------------
+# Or read in rds objects
+# ------------------------------------------------------
+
+# Flow cells only
+s1.flow <- readRDS(glue::glue('{objDir}merged_flow_unintegrated.rds'))
+
+# All sampled integrated
+s1.merged <- readRDS(glue::glue('{objDir}merged_integrated.rds'))
+
 #############################################################################################
 # First looking only at merged flow cytometry cells
 #############################################################################################
-resDir <- paste0("/projects/standard/modianoj/shared/walk1195/shineon/Figures/Aggregate_flow")
+resDir <- paste0("/Figures/Aggregate_flow")
 
 # Merge samples into single object
 s1.flow <- merge(objects[[1]], y = objects[2:3], 
@@ -111,24 +123,23 @@ s1.flow.merged <- FindNeighbors(s1.flow.merged, dims = 1:15)
 s1.merged <- RunUMAP(s1.merged, dims = 1:15) # only do this once
 
 # Clustering
-resolutions = c(0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1)
+dir.create('umaps')
+setwd('umaps')
+
+resolutions = c(0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7)
 for (res in resolutions){
   # Cluster
-  s1.flow.merged <- FindClusters(s1.flow.merged, resolution=res, cluster.name=paste0('res',res)) # Setting smallest resolution
+  s1.flow <- FindClusters(s1.flow, resolution=res, cluster.name=paste0('res',res)) # Setting smallest resolution
   # Plot UMAP
   dir.create('umaps')
-  DimPlot(s1.flow.merged, reduction = "umap", group.by = paste0('res',res), alpha = 0.7)
-  ggsave(paste0('umaps/clusters_', res, '.png'), width = 6, height = 5, dpi=400)
+  DimPlot(s1.flow, group.by = paste0('res',res), alpha = 0.7)
+  ggsave(paste0('res', res, '.png'), width = 6, height = 5, dpi=400)
 }
 
-# Clustree to choose resolution
-clusterings <- s1.flow.merged@meta.data
-clustree(clusterings, prefix = "res")
-ggsave(paste('clustree_diagram.png', sep=""), width = 7, height = 10, dpi=400)
 
 # Save progress
 message("Clustering finished. Saving progress...")
-saveRDS(s1.flow.merged, paste0(objDir,'merged_flow_unintegrated.rds'))
+saveRDS(s1.flow, paste0(objDir,'merged_flow_unintegrated.rds'))
 message("Clustered object saved.")
 
 
@@ -148,7 +159,7 @@ FeaturePlot(s1.flow.merged, features='percent.mt')
 ggsave(paste('umap_mt.png', sep=""), width = 6, height = 5, dpi=400)
 
 # Plotting only Q1 / Q3 cells
-DimPlot(s1.flow.merged, group.by = "orig.ident", cols=custom_palette) + ggtitle('By Quadrant Sample')
+DimPlot(s1.flow, group.by = "orig.ident", cols=custom_palette) + ggtitle('By Quadrant Sample')
 ggsave(paste('umap_by_sample.png', sep=""), width = 6, height = 5, dpi=400)
 
 
@@ -216,6 +227,243 @@ ggsave(filename = paste0("umap_immgen.png"),width = 6,height = 5, dpi=400)
 DimPlot(s1.flow.merged, group.by='hpca_main_raw') + ggtitle("HPCA Annotations")
 ggsave(filename = paste0("umap_hpca_main.png"),width = 6,height = 5, dpi=400)
 
+# -----------------------------------------------------------
+# Histograms of cell type predictions
+# -----------------------------------------------------------
+samples.use <- c("DHSA_q1016", "DHSA_q1019", "DHSA_q3016")
+meta <- s1.flow@meta.data
+meta.sub <- meta[meta$orig.ident %in% samples.use, ]
+
+# Blue Encode
+for (s in samples.use) {
+  meta.sub <- meta[meta$orig.ident == s, ]
+  p <- ggplot(meta.sub, aes(x = blue_pruned)) +
+    geom_bar(aes(y = after_stat(prop), group = 1)) +
+    ylab("Proportion") +
+    xlab("Predicted Cell Types (Blue Encode)") +
+    ggtitle(s) +
+    theme_bw() +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+    scale_x_discrete(drop = FALSE)
+  ggsave(filename = paste0("histogram_blue_", s, ".png"),plot = p,width = 5,height = 5, dpi=400)
+}
+
+# Immgen
+for (s in samples.use) {
+  meta.sub <- meta[meta$orig.ident == s, ]
+  p <- ggplot(meta.sub, aes(x = immgen_pruned)) +
+    geom_bar(aes(y = after_stat(prop), group = 1)) +
+    ylab("Proportion") +
+    xlab("Predicted Cell Types (Immgen)") +
+    ggtitle(s) +
+    theme_bw() +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+    scale_x_discrete(drop = FALSE)
+  ggsave(filename = paste0("histogram_immgen_", s, ".png"),plot = p,width = 5,height = 5, dpi=400)
+}
+
+# ALL Q-CELLS COMBINED
+# Blue encode
+ggplot(meta, aes(x = blue_pruned)) +
+  geom_bar(aes(y = after_stat(prop), group = 1)) +
+  ylab("Proportion") +
+  xlab("Predicted Cell Types (Blue Encode)") +
+  ggtitle('All quadrant cells') +
+  theme_bw() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  scale_x_discrete(drop = FALSE)
+ggsave(filename = paste0("histogram_all_cells_blue.png"),width = 5,height = 5, dpi=400)
+
+
+# Immgen
+ggplot(meta, aes(x = immgen_pruned)) +
+  geom_bar(aes(y = after_stat(prop), group = 1)) +
+  ylab("Proportion") +
+  xlab("Predicted Cell Types (Immgen)") +
+  ggtitle('All quadrant cells') +
+  theme_bw() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  scale_x_discrete(drop = FALSE)
+ggsave(filename = paste0("histogram_all_cells_immgen.png"),width = 7,height = 5, dpi=400)
+
+
+# ------------------------------------------------------
+# Calculating Cluster DEGs, for:
+## These will be exported to Marissa's LLM annotation tool
+## Input for pathway analysis
+## Used to supplemental manual cell type annotation
+# ------------------------------------------------------
+setwd(resDir)
+dir.create('DEGs')
+setwd('DEGs')
+
+### DEGs by sample
+# Set Idents
+Idents(s1.flow) <- 'orig.ident'
+
+# Calculate DEGs
+sample_degs <- FindAllMarkers(s1.flow, only.pos=TRUE)
+
+# Sort
+sample_degs_sorted <- sample_degs %>%
+  group_by(cluster) %>%
+  dplyr::filter(avg_log2FC > 0.6, p_val_adj < 0.05) %>%
+  arrange(desc(avg_log2FC), .by_group = TRUE)
+# Get top 10
+sample_degs_top10 <- sample_degs_sorted %>%
+  slice_max(order_by = avg_log2FC, n = 10) %>%
+  ungroup()
+
+# Plot as a heatmap
+expr_matrix <- GetAssayData(s1.flow, slot = "data")[sample_degs_top10$gene]
+
+# Optional: order cells by cluster for grouping
+cell_clusters <- s1.flow$orig.ident  # or your cluster column
+cell_order <- order(cell_clusters)
+expr_matrix <- expr_matrix[, cell_order]
+
+# Create annotation for clusters
+annotation_col <- data.frame(Cluster = cell_clusters[cell_order])
+rownames(annotation_col) <- colnames(expr_matrix)
+
+# Plot heatmap
+pheatmap(
+  expr_matrix,
+  cluster_rows = TRUE,            # cluster genes
+  cluster_cols = FALSE,           # keep cells in cluster order
+  annotation_col = annotation_col,
+  scale = "row",                  # normalize rows (genes) for visualization
+  show_rownames = TRUE,
+  show_colnames = FALSE,
+  fontsize_row = 8
+)
+
+DoHeatmap(s1.flow, features = sample_degs_top10$gene)
+
+
+# Save
+write.table(sample_degs_sorted, file='sample_degs_sorted.tsv', quote=FALSE, sep='/t', row.names=FALSE)
+
+
+### DEGs by cluster (res 0.5, 3 clusters)
+
+
+### DEGs by cluster (res0.7, 4 clusters)
+
+
+# ------------------------------------------------------
+# DHSA_q3016 cells were predicted as endothelial by SciBet, but Erythrocytes / Basophils / Eosinophils by SingleR (Blue Encode & Immgen respectively)
+
+# SciBet reference types: Astrocytes; B cell; DC; Endothelial; Epithelial; FGC; GABAergic neurons; H9 cells; HEK and 3T3 mix; HSCs; ILC; Macrophage; Mast; Microglia; Monocyte; Muscle; NK; Pancreatic islets; Plasma B; 
+# Skeletal Muscle Myoblasts; Soma; T cell; embryonic stem cells; epithelial cells; foreskin fibroblast cells; hepatocytes; interneurons; neural progenitor cell; oligodendrocyte progenitor cell; preimplantation blastomere;
+
+# SingleR is a much less robust reference
+# These cells have very low nFeature and nCount values
+
+resDir <- 'Figures/Aggregate_flow/Marker_genes/'
+# (1a) Plot HBB, HBA1, HBA2 and other erythro marker genes
+
+rownames(s1.flow)[grepl('HBB', rownames(s1.flow), ignore.case = TRUE)]
+rownames(s1.flow)[grepl('HBA', rownames(s1.flow), ignore.case = TRUE)]
+
+# None of these genes are even present in the dataset
+
+# (1b) Plot endothelial markers (PECAM1, VWF, KDR)
+
+genes_to_plot <- c('PECAM1', 'KDR')
+for (gene in genes_to_plot) {
+  p <- FeaturePlot(s1.flow, features=gene, shape.by='orig.ident', pt.size=1.9) # No expr, other genes not present
+  p + scale_shape_manual(values = c(16, 4, 17))
+  ggsave(glue::glue('{resDir}{gene}.png'), plot=p, dpi=400, height=5, width=6)
+}
+
+# (1c) Plot baso/eosino markers (CLC, PRG2, TPSAB1, MS4A2, CD123)
+gene <- 'MS4A2'
+p <- FeaturePlot(s1.flow, features=gene, shape.by='orig.ident', pt.size=1.9) # No expr, other genes not present
+p + scale_shape_manual(values = c(16, 4, 17))
+ggsave(glue::glue('{resDir}{gene}.png'), plot=p, dpi=400, height=5, width=6)
+
+
+# (2) Plot raw nFeature / UMI distributions for these cells
+
+resDir <- 'Figures/Aggregate_flow/'
+VlnPlot(s1.flow, features = "nFeature_RNA", group.by = "orig.ident", cols = custom_palette,
+        pt.size = 0) + geom_boxplot(width = 0.3) +
+  ggtitle('nFeature (RNA)') +
+  labs(fill = "Sample", x=NULL) +
+  theme(legend.key.height = unit(0.7, "cm"))
+ggsave(glue::glue('{resDir}violin_nFeature.png'), dpi=400, height=5, width=6)
+
+VlnPlot(s1.flow, features = "nCount_RNA", group.by = "orig.ident", cols = custom_palette,
+        pt.size = 0) + geom_boxplot(width = 0.3) +
+  ggtitle('nCount (UMI)') +
+  labs(fill = "Sample", x=NULL) +
+  theme(legend.key.height = unit(0.7, "cm"))
+ggsave(glue::glue('{resDir}violin_nCount.png'), dpi=400, height=5, width=6)
+
+
+# (3) Calculate top differentially expressed genes, compared to q1019 and q1016 cells
+
+
+
+# (4) Check prediction scores of erythrocyte cells in SingleR prediction - are the correlations low?
+
+# Read in DHSA_q3016 object
+DHSA_q3016 <- readRDS('Objects/DHSA_q3016.rds')
+# Repeat for other quadrant cells
+DHSA_q1016 <- readRDS('Objects/DHSA_q1016.rds')
+DHSA_q1019 <- readRDS('Objects/DHSA_q1019.rds')
+
+
+# Rerun SingleR
+
+# Convert seurat object to sce object
+integrated_sce <- as.SingleCellExperiment(DHSA_q3016)
+integrated_sce <- as.SingleCellExperiment(DHSA_q1016)
+integrated_sce <- as.SingleCellExperiment(DHSA_q1019)
+
+# Ensure log normalized counts
+integrated_sce <- logNormCounts(integrated_sce)
+
+## Convert mouse gene names to uppercase
+rownames(ref3) <- toupper(rownames(ref3))
+
+# Subset to common genes
+common2 <- intersect(rownames(integrated_sce),rownames(ref2)) 
+common3 <- intersect(rownames(integrated_sce),rownames(ref3))
+
+# Check common genes
+length(common2)
+length(common3)
+
+# Subset
+integrated_sce2 <- integrated_sce[common2,]
+integrated_sce3 <- integrated_sce[common3,]
+
+
+# Run SingleR with different reference datasets -- outputs dataframes
+blue_results <- SingleR(test=integrated_sce2, ref=ref2, labels=ref2$label.main, assay.type.ref = "logcounts")
+immgen_results <- SingleR(test=integrated_sce3, ref=ref3, labels=ref3$label.main, assay.type.ref = "logcounts")
+
+# Compare to ensure results are the same
+plotScoreHeatmap(blue_results)
+
+# Plot Delta distributions
+plotDeltaDistribution(blue_results, ncol = 3)
+ggsave('Figures/DHSA_q3016/SingleR/delta_distributions_encode.png', dpi=400, height=6, width=7)
+ggsave('Figures/DHSA_q1016/SingleR/delta_distributions_encode.png', dpi=400, height=6, width=7)
+ggsave('Figures/DHSA_q1019/SingleR/delta_distributions_encode.png', dpi=400, height=6, width=7)
+
+
+plotDeltaDistribution(immgen_results, ncol = 3)
+ggsave('Figures/DHSA_q3016/SingleR/delta_distributions_immgen.png', dpi=400, height=6, width=7)
+ggsave('Figures/DHSA_q1016/SingleR/delta_distributions_immgen.png', dpi=400, height=6, width=7)
+ggsave('Figures/DHSA_q1019/SingleR/delta_distributions_immgen.png', dpi=400, height=6, width=7)
+
+
+# (5) Run label transfer with a better reference?
+
+# -----------------------------------------------------
 
 
 #############################################################################################
@@ -428,7 +676,7 @@ p + plot_layout(ncol=4, nrow=3)
 #############################################################################################
 # All samples, trying out not joining layers to see what happens
 #############################################################################################
-resDir <- paste0("/projects/standard/modianoj/shared/walk1195/shineon/Figures/Aggregate_integrated")
+resDir <- 'Figures/Aggregate_integrated/'
 
 # Merge samples into single object
 s1.merged.unjoined <- merge(objects[[1]], y = objects[2:length(objects)], 
@@ -608,11 +856,14 @@ p + plot_layout(ncol=4, nrow=3)
 #############################################################################################
 # All samples integrated
 #############################################################################################
-resDir <- paste0("/projects/standard/modianoj/shared/walk1195/shineon/Figures/Aggregate_integrated")
+resDir <- paste0("/Figures/Aggregate_integrated")
 
 # Merge samples into single object
 s1.merged.integrated <- merge(objects[[1]], y = objects[2:length(objects)], 
                             add.cell.ids = names(objects), project="ShineOn")
+
+# Or read in object
+s1.merged <- readRDS('Objects/merged_integrated.rds')
 
 # ------------------------------------------------------
 # Normalization & Clustering
@@ -640,15 +891,38 @@ s1.merged <- FindNeighbors(s1.merged, reduction = "harmony", dims = 1:25)
 s1.merged <- RunUMAP(s1.merged, reduction = "harmony", dims = 1:25, reduction.name = 'umap.harmony')
 
 # Clustering -- skipping for now
-# resolutions = c(0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5)
-# for (res in resolutions){
-#   # Cluster
-#   s1.merged <- FindClusters(s1.merged, resolution=res, cluster.name=paste0('res',res)) # Setting smallest resolution
-#   # Plot UMAP
-#   dir.create('umaps')
-#   DimPlot(s1.merged, reduction = "umap", group.by = paste0('res',res), alpha = 0.7)
-#   ggsave(paste0('umaps/clusters_', res, '.png'), width = 6, height = 5, dpi=400)
-# }
+# dir.create('umaps')
+resolutions = c(0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.2, 0.3,  0.4,  0.5)
+for (res in resolutions){
+  # Cluster
+  s1.merged <- FindClusters(s1.merged, resolution=res, cluster.name=paste0('res',res)) # Setting smallest resolution
+  # Plot UMAP
+  DimPlot(s1.merged, reduction = "umap.harmony", group.by = paste0('res',res), alpha = 0.7)
+  ggsave(paste0('umaps/clusters_', res, '.png'), width = 6, height = 5, dpi=400)
+}
+
+clusters <- as.character(s1.merged$res0.06)
+celltype_vec <- cell_types[clusters]
+
+# Some very crude probable cell type assignments:
+# Using res 0.06
+cell_types <- list(
+  "0" = "Neutrophils",
+  "1" = "T cells",
+  "2" = "Monocytes",
+  "3" = "B cells",
+  "4" = "NK cells",
+  "5" = "Neutrophils/monocytes",
+  "6" = "Unknown",
+  "7" = "DCs", 
+  "8" = "DCs",
+  "9" = "Eosinophils",
+  "10" = "Unknown", 
+  "11" = "Unknown")
+
+s1.merged$cell_type <- cell_types[(s1.merged$res0.06)]
+
+clusters <- as.character(s1$res0.06)
 
 # Save progress
 saveRDS(s1.merged, paste0(objDir,'merged_integrated.rds'))
@@ -727,6 +1001,25 @@ ggsave(filename = paste0("umap_blue_encode_harmony.png"), width = 10, height = 8
 DimPlot(s1.merged, group.by='immgen_raw', reduction = 'umap.harmony')
 ggsave(filename = paste0("umap_immgen_harmony.png"), width = 6, height = 5, dpi=400)
 
+### Redoing plots with updated colors ###
+# Immgen
+immgen_colors <- c("#1B9E77", "#D95F02", "#7570B3", "#E7298A", "#66A61E", "#E6AB02", "#A6761D", "#17BECF",
+               "#A6CEE3", "#1F78B4", "#B2DF8A", "#33A02C", "#FB9A99", "#FF7F00", "#FDBF6F", "#E31A1C",
+               "#CAB2D6", "#6A3D9A", "#FFFF99", "#B15928")
+DimPlot(s1.merged, group.by='immgen_raw', reduction = 'umap.harmony', cols = immgen_colors) +
+  labs(x = 'UMAP1', y = 'UMAP2') + ggtitle('Immgen Cell Types')
+ggsave(filename = paste0("umap_immgen_harmony.png"), width = 6, height = 5, dpi=400)
+
+
+# Blue encode
+blue_colors <- c("#1B9E77", "#D95F02", "#7570B3", "#E7298A", "#66A61E", "#E6AB02", "#A6761D", "#17BECF",
+               "#A6CEE3", "#1F78B4", "#B2DF8A", "#33A02C", "#FB9A99", "#FF7F00", "#FDBF6F", "#E31A1C",
+               "#CAB2D6", "#6A3D9A", "#FFFF99", "#B15928", "#BC80BD", "#8DD3C7")
+DimPlot(s1.merged, group.by='blue_raw', reduction = 'umap.harmony', cols = blue_colors) +
+  labs(x = 'UMAP1', y = 'UMAP2') + ggtitle('Blue Encode Cell Types')
+ggsave(filename = paste0("umap_blue_encode_harmony.png"), width = 10, height = 8, dpi=400)
+
+
 # Plot histograms of cell type preds for each dataset -- blue encode
 samples.use <- c("DHSA_q1016", "DHSA_q1019", "DHSA_q3016")
 meta <- s1.merged@meta.data
@@ -761,24 +1054,360 @@ for (s in samples.use) {
 # ------------------------------------------------------
 # Marker plots, split by sample
 # ------------------------------------------------------
-############## IN PROGRESS ############## 
-s1.merged <- readRDS(paste0(objDir,'merged_unintegrated.rds'))
 
 genes_to_plot <- c('VIM', 'CD34', 'ITGB3', 'PECAM1', 'CD4', 'CD8A')
 
-for (gene in genes_to_plot){
-p <- FeaturePlot(s1.merged, features="CD34", split.by="orig.ident", slot="data", reduction='umap.harmony',
-                 pt.size=.1, alpha=0.7, label=F)
-# Move feature label to top as a title, fix legend position
-# Remap the subtitle/tag to title across all panels
-p_fixed <- p & theme(
-  plot.title = element_text(hjust = 0.5, face = "bold", size=10),
-  legend.position = "right",
-  legend.justification = c(0.5, 0.5))
-
-p_fixed + plot_layout(ncol=4, nrow=3, guides="collect") &
-  theme(legend.position = "right", legend.justification = c(0.5, 0.5))
-ggsave(filename = paste0(gene,"_by_sample.png"),width = 10,height = 10, dpi=400)
+for (gene in genes_to_plot) {
+  df <- FetchData(s1.merged, vars = c(gene, "orig.ident", "umapharmony_1", "umapharmony_2"), slot='data')
+  ggplot(df, aes(umapharmony_1, umapharmony_2, color = .data[[gene]])) +
+    geom_point(size = 0.2) +
+    facet_wrap(~orig.ident) +
+    theme_classic() +
+    labs(x='UMAP1', y='UMAP2') +
+    scale_color_gradient(low = "grey90",high = "red3") +
+    theme(strip.text =  element_text(face = "bold", size = 8), legend.title = element_text(face = "bold", size=12))
+  ggsave(glue::glue('{resDir}Marker_genes/{gene}_by_sample.png'), dpi=400, height=6, width=7)
 }
+
+
+# What about together
+for (gene in genes_to_plot) {
+  FeaturePlot(s1.merged, features=gene) + labs(color='log2', x='UMAP1', y='UMAP2')
+  ggsave(glue::glue('{resDir}Marker_genes/{gene}.png'), dpi=400, height=5, width=6)
+}
+
+
+# ------------------------------------------------------
+# Plot barplots of:
+    # Sample contributions to each SingleR cell group
+    # Cell group contributions to each sample
+
+# Immgen
+# Get proportions
+prop_df <- s1.merged@meta.data %>%
+  group_by(orig.ident, immgen_pruned) %>%
+  summarise(n = n(), .groups = "drop") %>%
+  group_by(orig.ident) %>%
+  mutate(prop = n / sum(n))
+# Manually order
+prop_df$orig.ident <- factor(prop_df$orig.ident, levels = samples)
+
+# Plot
+my_colors <- c("#1B9E77", "#D95F02", "#7570B3", "#E7298A", "#66A61E", "#E6AB02", "#A6761D", "#17BECF",
+  "#A6CEE3", "#1F78B4", "#B2DF8A", "#33A02C", "#FB9A99", "#FF7F00", "#FDBF6F", "#E31A1C",
+  "#CAB2D6", "#6A3D9A", "#FFFF99", "#B15928")
+
+ggplot(prop_df, aes(x = orig.ident, y = prop, fill = immgen_pruned)) +
+  geom_bar(stat = "identity", position = "fill") +
+  scale_fill_manual(values = my_colors) +
+  ylab("Proportion") +
+  xlab("Sample") +
+  theme_classic(base_size=13) +
+  labs(fill = 'Immgen Cell Type') +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1),
+        legend.title = element_text(face = "bold"))
+ggsave(glue::glue('{resDir}barplot_celltypes_by_sample_immgen.png'), dpi=400, width=9, height=6)
+
+# Blue encode
+# Get proportions
+prop_df <- s1.merged@meta.data %>%
+  group_by(orig.ident, blue_pruned) %>%
+  summarise(n = n(), .groups = "drop") %>%
+  group_by(orig.ident) %>%
+  mutate(prop = n / sum(n))
+# Manually order
+prop_df$orig.ident <- factor(prop_df$orig.ident, levels = samples)
+
+# Plot
+blue_cols <- c("#1B9E77", "#D95F02", "#7570B3", "#E7298A", "#66A61E", "#E6AB02", "#A6761D", "#17BECF",
+               "#A6CEE3", "#1F78B4", "#B2DF8A", "#33A02C", "#FB9A99", "#FF7F00", "#FDBF6F", "#E31A1C",
+               "#CAB2D6", "#6A3D9A", "#FFFF99", "#B15928", "#BC80BD", "#8DD3C7")
+
+ggplot(prop_df, aes(x = orig.ident, y = prop, fill = blue_pruned)) +
+  geom_bar(stat = "identity", position = "fill") +
+  scale_fill_manual(values = blue_cols) +
+  ylab("Proportion") +
+  xlab("Sample") +
+  theme_classic(base_size=13) +
+  labs(fill = 'Blue Encode Cell Type') +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1),
+        legend.title = element_text(face = "bold"))
+ggsave(glue::glue('{resDir}barplot_celltypes_by_sample_encode.png'), dpi=400, width=9, height=6)
+
+
+##################################################################
+# Expression of oncogenes
+##################################################################
+
+FeaturePlot(s1.flow, features='PTEN')
+FeaturePlot(s1.flow, features='TP53')
+FeaturePlot(s1.flow, features='KIT')
+
+VlnPlot(s1.merged, features='PTEN', group.by='orig.ident', pt.size = 0) + geom_boxplot(width = 0.3)
+VlnPlot(s1.merged, features='KIT', group.by='orig.ident', pt.size = 0) + geom_boxplot(width = 0.3)
+VlnPlot(s1.merged, features='TP53', group.by='orig.ident', pt.size = 0) + geom_boxplot(width = 0.3)
+
+
+##################################################################
+# Running SingleR with the SciBet reference
+##################################################################
+
+# Load pre-trained scibet model
+model <- readr::read_csv("~/Resources/major_human_cell_types.csv")
+model <- pro.core(model)
+
+# Load seurat object that will become the query dataset
+samples <- c('DHSA_q1016', 'DHSA_q1019', 'DHSA_q3016')
+samples <- c('DHSA_q1019', 'DHSA_q3016')
+
+# Repeat for remaining samples
+samples <- c("DHSA_2101_Q3Q4", "DHSA_2101_WT", "DHSA_2102_Q4", "DHSA_2102_WT", "DHSA_2104",
+             "DOS_2101", "WBC_01", "WBC_02", "WBC_03")
+
+# Run SciBet
+objects <- list() 
+metadata <- list()
+for (sample in samples) {
+  
+  # Read in data
+  s1 <- readRDS(glue::glue('{objDir}{sample}.rds'))
+  
+  # Extract expr matrix
+  expr <- GetAssayData(object = s1, slot = "data")
+  expr <- as_tibble(t(as.matrix(expr)))
+  query <- as.data.frame(expr)
+  
+  # Run model prediction first without subsetting
+  prd <- LoadModel(model)
+  label <- prd(query)
+  
+  # Now subset to matching genes
+  model_genes <- rownames(model)
+  common_genes <- intersect(colnames(query), model_genes)
+  query.subset <- query[, common_genes]
+  
+  # Rerun model prediction
+  label_subset <- prd(query.subset)
+  
+  # Update seurat metadata with labels
+  s1$scibet <- label
+  s1$scibet2 <- label_subset
+  
+  # Append to objects list
+  objects[[sample]] <- s1
+  
+  # Save RDS
+  saveRDS(s1, glue::glue('{objDir}{sample}.rds'))
+  
+  # Store meta
+  meta <- s1@meta.data[, c("scibet", "scibet2")]
+  
+  rownames(meta) <- paste0(sample, '_', rownames(meta))
+  
+  metadata[[sample]] <- meta
+}
+
+# Load merged flow cells
+s1.flow <- readRDS(glue::glue('{objDir}merged_flow_unintegrated.rds'))
+s1.merged <- readRDS(glue::glue('{objDir}merged_integrated.rds'))
+
+
+# Update merged object with scibet metadata
+## Get unique lists first
+# q1016_meta <- objects[["DHSA_q1016"]]@meta.data[, c("scibet", "scibet2")]
+# q1019_meta <- objects[["DHSA_q1019"]]@meta.data[, c("scibet", "scibet2")]
+# q3016_meta <- objects[["DHSA_q3016"]]@meta.data[, c("scibet", "scibet2")]
+# 
+# # Update rownames
+# rownames(q1016_meta) <- paste0("DHSA_q1016_", rownames(q1016_meta))
+# rownames(q1019_meta) <- paste0("DHSA_q1019_", rownames(q1019_meta))
+# rownames(q3016_meta) <- paste0("DHSA_q3016_", rownames(q3016_meta))
+# 
+# # Merge
+# meta_combined <- rbind(q1016_meta, q1019_meta, q3016_meta)
+names(metadata) <- NULL
+meta_remaining <- do.call(rbind, metadata)
+
+meta_all <- rbind(meta_remaining, meta_combined)
+
+# Update Seurat obj
+s1.flow <- AddMetaData(s1.flow, metadata=meta_combined)
+
+s1.merged <- AddMetaData(s1.merged, metadata=meta_all)
+
+#### Visualizations ####
+### Flow cells
+setwd('Figures/Aggregate_flow/')
+
+# UMAPs
+DimPlot(s1.flow, group.by='scibet') + ggtitle('SciBet Annotations')
+ggsave('umap_scibet.png', dpi=400, height=5, width=7)
+
+DimPlot(s1.flow, group.by='scibet2') + ggtitle('SciBet Annotations')
+ggsave('umap_scibet2.png', dpi=400, height=5, width=7)
+
+# Histograms
+samples.use <- c("DHSA_q1016", "DHSA_q1019", "DHSA_q3016")
+meta <- s1.flow@meta.data
+meta.sub <- meta[meta$orig.ident %in% samples.use, ]
+
+# Blue Encode
+for (s in samples.use) {
+  meta.sub <- meta[meta$orig.ident == s, ]
+  p <- ggplot(meta.sub, aes(x = scibet)) +
+    geom_bar(aes(y = after_stat(prop), group = 1)) +
+    ylab("Proportion") +
+    ggtitle(s) +
+    theme_bw() +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+    scale_x_discrete(drop = FALSE)
+  ggsave(filename = paste0("histogram_celltype_scibet_", s, ".png"),plot = p,width = 5,height = 5, dpi=400)
+}
+
+# Immgen
+for (s in samples.use) {
+  meta.sub <- meta[meta$orig.ident == s, ]
+  p <- ggplot(meta.sub, aes(x = scibet2)) +
+    geom_bar(aes(y = after_stat(prop), group = 1)) +
+    ylab("Proportion") +
+    ggtitle(s) +
+    theme_bw() +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+    scale_x_discrete(drop = FALSE)
+  ggsave(filename = paste0("histogram_celltype_scibet2_", s, ".png"),plot = p,width = 5,height = 5, dpi=400)
+}
+
+
+### All samples
+setwd('Figures/Aggregate_integrated/')
+
+# UMAP
+DimPlot(s1.merged, group.by='scibet', reduction='umap.harmony', cols=my_colors) + ggtitle('SciBet Annotations')
+ggsave('umap_scibet.png', dpi=400, height=8, width=10)
+
+# Barplot
+# Get proportions
+prop_df <- s1.merged@meta.data %>%
+  group_by(orig.ident, scibet) %>%
+  summarise(n = n(), .groups = "drop") %>%
+  group_by(orig.ident) %>%
+  mutate(prop = n / sum(n))
+# Manually order
+prop_df$orig.ident <- factor(prop_df$orig.ident, levels = samples)
+
+# Plot
+my_colors <- c("#1B9E77", "#D95F02", "#7570B3", "#E7298A", "#66A61E", "#E6AB02", "#A6761D", "#17BECF",
+               "#A6CEE3", "#1F78B4", "#B2DF8A", "#33A02C", "#FB9A99", "#FF7F00", "#FDBF6F", "#E31A1C",
+               "#CAB2D6", "#6A3D9A", "#FFFF99", "#B15928", "#BC80BD", "#8DD3C7", "#006400")
+
+
+ggplot(prop_df, aes(x = orig.ident, y = prop, fill = scibet)) +
+  geom_bar(stat = "identity", position = "fill") +
+  scale_fill_manual(values = my_colors) +
+  ylab("Proportion") +
+  xlab("Sample") +
+  theme_classic(base_size=13) +
+  labs(fill = 'SciBet Cell Type') +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1),
+        legend.title = element_text(face = "bold"))
+ggsave(glue::glue('barplot_celltypes_by_sample_scibet.png'), dpi=400, width=10, height=6)
+
+
+
+##################################################################
+# Reprocessing with only flow cytometry samples (n=5)
+##################################################################
+resDir <- 'Figures/Aggregate_flow_5/'
+setwd(resDir)
+
+DHSA_2101_Q3Q4 <- readRDS(glue::glue('{objDir}DHSA_2101_Q3Q4.rds'))
+DHSA_2102_Q4 <- readRDS(glue::glue('{objDir}DHSA_2102_Q4.rds'))
+
+# Merge with seurat obj
+s1.flow.5 <- merge(x = s1.flow, y = list(DHSA_2101_Q3Q4, DHSA_2102_Q4))
+# Join layers
+s1.flow.5 <- JoinLayers(s1.flow.5, assay='RNA')
+
+# Reprocess
+s1.flow.5 <- s1.flow.5 %>%
+  NormalizeData() %>%
+  FindVariableFeatures()  %>%
+  ScaleData()  %>%
+  RunPCA()
+
+# Inspect PCA
+ElbowPlot(s1.flow.5, ndims = 50) # Elbow plot
+ggsave('elbow_plot.png', width = 6, height = 5, dpi=400)
+
+# Neighbors & UMAP
+s1.flow.5 <- FindNeighbors(s1.flow.5, dims = 1:20)
+# UMAP
+s1.flow.5 <- RunUMAP(s1.flow.5, dims = 1:20) 
+
+
+# Plot by sample
+DimPlot(s1.flow.5, group.by='orig.ident') + ggtitle("Samples")
+ggsave('umap_20_pcs.png', width = 6, height = 5, dpi=400)
+
+
+# Running integration
+# Split data
+s1.flow.5[["RNA"]] <- split(s1.flow.5[["RNA"]], f = s1.flow.5$orig.ident)
+
+# Run integration
+s1.flow.5 <- IntegrateLayers(object = s1.flow.5, method = HarmonyIntegration, orig.reduction = "pca", new.reduction = "harmony")
+
+# Rejoin layers after integration
+s1.flow.5[["RNA"]] <- JoinLayers(s1.flow.5[["RNA"]])
+
+
+# Neighbors
+s1.flow.5 <- FindNeighbors(s1.flow.5, reduction = "harmony", dims = 1:20)
+
+# UMAP
+s1.flow.5 <- RunUMAP(s1.flow.5, reduction = "harmony", dims = 1:20, reduction.name = 'umap.harmony')
+
+# Plot by sample
+DimPlot(s1.flow.5, group.by='orig.ident', reduction='umap.harmony')
+
+# Clustering -- skipping for now
+# dir.create('umaps')
+resolutions = c(0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.2, 0.3,  0.4,  0.5)
+for (res in resolutions){
+  # Cluster
+  s1.merged <- FindClusters(s1.merged, resolution=res, cluster.name=paste0('res',res)) # Setting smallest resolution
+  # Plot UMAP
+  DimPlot(s1.merged, reduction = "umap.harmony", group.by = paste0('res',res), alpha = 0.7)
+  ggsave(paste0('umaps/clusters_', res, '.png'), width = 6, height = 5, dpi=400)
+}
+
+# Inspecting visualizations
+VlnPlot(s1.flow.5, features='nFeature_RNA', group.by='orig.ident', cols=custom_palette)
+ggsave('violin_nFeature_RNA.png', width = 7, height = 5, dpi=400)
+
+DimPlot(s1.flow.5, group.by='orig.ident', cols=custom_palette) + ggtitle('Samples')
+ggsave('umap_by_sample.png', width = 6, height = 5, dpi=400)
+
+
+DimPlot(s1.flow.5, group.by='orig.ident', split.by='orig.ident', cols=custom_palette, ncol=3) + ggtitle('Samples (split)') +
+  labs(x='UMAP1', y='UMAP2') +
+  theme_classic() +
+  theme(plot.title = element_text(face = 'bold'))
+ggsave('umap_by_sample_split.png', width = 8, height = 6, dpi=400)
+
+
+DimPlot(s1.flow.5, group.by='immgen_pruned', split.by='orig.ident', cols = blue_cols, ncol=3) + ggtitle('Immgen (split)') +
+  labs(x='UMAP1', y='UMAP2') +
+  theme_classic() +
+  theme(plot.title = element_text(face = 'bold'))
+ggsave('umap_by_immgen_split.png', width = 8, height = 6, dpi=400)
+
+DimPlot(s1.flow.5, group.by='blue_pruned', split.by='orig.ident', cols = blue_cols, ncol=3) + ggtitle('Blue Encode (split)') +
+  labs(x='UMAP1', y='UMAP2') +
+  theme_classic() +
+  theme(plot.title = element_text(face = 'bold'))
+ggsave('umap_by_blue_encode_split.png', width = 8, height = 6, dpi=400)
+
+
 
 
