@@ -25,7 +25,7 @@ library(msigdbr) # for gene sets
 
 
 # Load functions
-source(fs::path("Scripts/util/", "aucell_functions.R")) # Going to have to go find the functions script, loads plot_recovery_curve() function
+source(fs::path("Scripts/utils/", "aucell_functions.R")) # Going to have to go find the functions script, loads plot_recovery_curve() function
 
 # -------------------------------------------------------------------------------------------
 # Set paths
