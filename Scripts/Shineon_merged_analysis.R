@@ -32,6 +32,7 @@ library(enrichplot) # for pathway results visualizations
 library(pheatmap) # for metacell heatmap
 library(infercnv) # for cnv detection
 library(scibet)
+library(msigdbr)
 
 # Params
 options(future.globals.maxSize = 4 * 1024^3)  # Set to 4 GB
@@ -293,9 +294,7 @@ ggsave(filename = paste0("histogram_all_cells_immgen.png"),width = 7,height = 5,
 ## Input for pathway analysis
 ## Used to supplemental manual cell type annotation
 # ------------------------------------------------------
-setwd(resDir)
-dir.create('DEGs')
-setwd('DEGs')
+setwd('Figures/Aggregate_flow/DEGs/')
 
 ### DEGs by sample
 # Set Idents
@@ -1313,11 +1312,156 @@ ggplot(prop_df, aes(x = orig.ident, y = prop, fill = scibet)) +
 ggsave(glue::glue('barplot_celltypes_by_sample_scibet.png'), dpi=400, width=10, height=6)
 
 
+##################################################################
+# Plotting ITGAV and ITGB3
+##################################################################
+resDir <- 'Figures/Aggregate_flow/Marker_genes/'
+setwd(resDir)
+
+# Flow samples
+# ITGB3
+VlnPlot(s1.flow, features='ITGB3', group.by='orig.ident', cols = custom_palette)
+ggsave('ITGB3.png', dpi=400, height=5, width=6)
+
+# ITGAV
+VlnPlot(s1.flow, features='ITGAV', group.by='orig.ident', cols = custom_palette)
+ggsave('ITGAV.png', dpi=400, height=5, width=6)
+
+# All samples
+resDir <- 'Aggregate_integrated/Marker_genes/'
+setwd(resDir)
+
+VlnPlot(s1.merged, features='ITGB3', group.by='orig.ident', cols = custom_palette) +
+  labs(x='Sample', y='Expression Level (log2)') +
+  theme(axis.text = element_text(size=10))
+ggsave('ITGB3_violin.png', dpi=400, height=7, width=9)
+
+VlnPlot(s1.merged, features='ITGAV', group.by='orig.ident', cols = custom_palette) +
+  labs(x='Sample', y='Expression Level (log2)') +
+  theme(axis.text = element_text(size=10))
+ggsave('ITGAV_violin.png', dpi=400, height=7, width=9)
+
+### Expression of both
+
+# UMAP
+FeaturePlot(s1.flow, features = c("ITGB3", "ITGAV"), blend = TRUE)
+ggsave('integrin_coexpression_umaps.png', dpi=400, height=7, width=15)
+
+# Dotplot
+DotPlot(s1.flow, features = c("ITGB3", "ITGAV"), group.by = 'orig.ident')
+ggsave('integrin_coexpression_dotplot.png', dpi=400, height=7, width=8)
+
+# Barplot showing proportion of cells expressing both
+df <- FetchData(s1.flow, vars =  c("ITGB3", "ITGAV", "orig.ident"))
+df$double_pos <- df$ITGB3 > 0 & df$ITGAV > 0
+prop_df <- df %>%
+  group_by(orig.ident) %>%
+  summarise(percent_double = mean(double_pos) * 100)
+
+ggplot(prop_df, aes(x = reorder(orig.ident, percent_double),
+                    y = percent_double, fill=orig.ident)) +
+  scale_fill_manual(values = custom_palette, name='Sample') +
+  geom_col(color = "black") +
+  labs(
+    x = "Cell type",
+    y = "% double-positive cells",
+    title = "ITGB3/ITGAV Co-Expression"
+  ) +
+  theme_classic()
+ggsave('integrin_coexpression_barplot.png', dpi=400, height=7, width=8)
+
+##################################################################
+# Functional enrichment / pathway analysis of Q3 cells
+##################################################################
+dir.create('pathway_analysis')
+setwd('pathway_analysis')
+### ORA
+
+# Read in list of DEGs and filter by logFC and p-val
+
+# Filter DEGs by DHSA_q3016
+q3_degs <- sample_degs_sorted %>%
+  filter(cluster == "DHSA_q3016")
+
+# Check ngenes
+### 474 genes - can proceed with ORA
+nrow(q3_degs)
+
+# Convert gene IDs to ENTREZ
+library("org.Cf.eg.db")
+
+# Upregulated genes
+q3_upregulated_genes <- q3_degs$gene
+entrez_genes_up <- bitr(q3_upregulated_genes, fromType="SYMBOL", toType="ENTREZID", OrgDb="org.Cf.eg.db")
+
+# Background genes
+universe_genes <- bitr(rownames(s1.flow), fromType="SYMBOL", toType="ENTREZID", OrgDb="org.Cf.eg.db")
+
+# MSigDB C8
+msig_c8 <- msigdbr(species = "Canis lupus familiaris", category = "C8")
+msig_c8 <- msig_c8 %>%
+  dplyr::select(gs_name, gene_symbol)
+
+
+# Run KEGG
+results_kegg <-  enrichKEGG(gene = entrez_genes_up$ENTREZID, 
+                                         universe = universe_genes$ENTREZID, 
+                                         minGSSize = 5, 
+                                         pvalueCutoff = 0.05, 
+                                         organism = 'cfa')
+# Run GO
+results_go <-  enrichGO(gene = entrez_genes_up$ENTREZID,
+                                     universe = universe_genes$ENTREZID, 
+                                     ont='ALL',
+                                     minGSSize = 5, 
+                                     pvalueCutoff = 0.05, 
+                                     OrgDb = 'org.Cf.eg.db')
+
+# Run MSigDB C8 - cell types
+results_c8 <- enricher(gene = entrez_genes_up$SYMBOL,
+                       minGSSize = 5, 
+                       pvalueCutoff = 0.05, 
+                       TERM2GENE = msig_c8)
+ 
+# MSigDB C8 - what happens when we filter out the fetal types?
+msig_c8_filtered <- msig_c8 %>%
+  filter(!grepl("FETAL", gs_name, ignore.case = TRUE))
+
+results_c8_filtered <- enricher(gene = entrez_genes_up$SYMBOL,
+                       minGSSize = 5, 
+                       pvalueCutoff = 0.05, 
+                       TERM2GENE = msig_c8_filtered)
+
+# Plot results
+# KEGG
+p <- dotplot(results_kegg, showCategory = 20) + ggtitle('Upregulated KEGG Pathways')
+ggsave("upreg_kegg_dotplot.png", plot = p, width = 8, height = 8, dpi=400)
+
+# GO
+p <- dotplot(results_go, showCategory = 20) + ggtitle('Upregulated GO Pathways')
+ggsave("upreg_go_dotplot.png", plot = p, width = 8, height = 8, dpi=400)
+
+# C8
+p <- dotplot(results_c8, showCategory = 20) + ggtitle('Upregulated C8 Pathways (Cell Types)')
+ggsave("upreg_c8_dotplot.png", plot = p, width = 8, height = 9, dpi=400)
+
+# C8 (no fetal)
+p <- dotplot(results_c8_filtered, showCategory = 20) + ggtitle('Upregulated C8 Pathways (Cell Types, Filtered)')
+ggsave("upreg_c8_filtered_dotplot.png", plot = p, width = 8, height = 9, dpi=400)
+
+
+### GSEA
+
+# (1) Rank all genes
+  # Rank by -log(pval) x direction of fold change
+
+# (2) Inspect gene set enrichment
+
 
 ##################################################################
 # Reprocessing with only flow cytometry samples (n=5)
 ##################################################################
-resDir <- 'Figures/Aggregate_flow_5/'
+resDir <- 'Aggregate_flow_5/07.23.26/'
 setwd(resDir)
 
 DHSA_2101_Q3Q4 <- readRDS(glue::glue('{objDir}DHSA_2101_Q3Q4.rds'))
@@ -1327,6 +1471,219 @@ DHSA_2102_Q4 <- readRDS(glue::glue('{objDir}DHSA_2102_Q4.rds'))
 s1.flow.5 <- merge(x = s1.flow, y = list(DHSA_2101_Q3Q4, DHSA_2102_Q4))
 # Join layers
 s1.flow.5 <- JoinLayers(s1.flow.5, assay='RNA')
+
+# Remove normalized counts
+s1.flow.5[["RNA"]]@layers$data <- NULL
+s1.flow.5[["RNA"]]@layers$scale.data <- NULL
+
+
+
+
+# Log normalization
+s1.flow.5 <- NormalizeData(s1.flow.5)
+
+# Variable Features
+s1.flow.5 <- FindVariableFeatures(s1.flow.5, selection.method = "vst", nfeatures = 3000)
+
+# Plot
+top10 <- head(VariableFeatures(s1.flow.5), 10)
+plot1 <- VariableFeaturePlot(s1.flow.5)
+plot2 <- LabelPoints(plot = plot1, points = top10, repel = TRUE)
+plot1+plot2
+ggsave('top_variable_features.png', plot=plot1 + plot2, width = 10, height = 5, dpi=400)
+
+# Scale
+s1.flow.5 <- ScaleData(s1.flow.5)
+
+# PCA
+s1.flow.5 <- RunPCA(s1.flow.5)
+
+# Elbow plot
+ElbowPlot(s1.flow.5, ndims = 30) # Elbow plot
+ggsave('elbow_plot.png', width = 6, height = 5, dpi=400)
+
+# Neighbors
+s1.flow.5 <- FindNeighbors(s1.flow.5, dims = 1:20)
+# UMAP
+s1.flow.5 <- RunUMAP(s1.flow.5, dims = 1:20) # only do this once
+
+# Inspect umap
+FeaturePlot(s1.flow.5, features='nFeature_RNA')
+ggsave(paste0('nFeature_RNA.png'), width = 6, height = 5, dpi=400)
+
+# Split by sample
+FeaturePlot(s1.flow.5, features='nFeature_RNA', split.by = 'orig.ident', ncol=2)
+ggsave(paste0('nFeature_RNA_by_sample.png'), width = 10, height = 5, dpi=400)
+
+# MT
+FeaturePlot(s1.flow.5, features='percent.mt')
+ggsave(paste('umap_mt.png', sep=""), width = 6, height = 5, dpi=400)
+
+FeaturePlot(s1.flow.5, features='nCount_RNA')
+ggsave(paste0('nCount_RNA.png'), width = 6, height = 5, dpi=400)
+
+### Before we cluster, I want to inspect seq depth and do some more rigorous QC
+
+
+# QC plots
+Idents(s1.flow.5) <- s1.flow.5$orig.ident
+VlnPlot(s1.flow.5, features = c("nFeature_RNA", "nCount_RNA","percent.mt"), layer="counts",
+        ncol = 3, cols = custom_palette, pt.size = 0)
+ggsave(paste0('violin_plots.png'), dpi=400, width=10, height=6)
+
+# Scatter plots
+plot1 <- FeatureScatter(s1.flow.5, feature1 = "percent.mt", feature2 = "nFeature_RNA", cols = custom_palette, pt.size = 0.3) + ggtitle('MT expression x nFeature_RNA') + guides(colour = guide_legend(override.aes = list(size = 3)))
+plot2 <- FeatureScatter(s1.flow.5, feature1 = "nCount_RNA", feature2 = "nFeature_RNA", cols = custom_palette, pt.size = 0.3) + ggtitle('nCount_RNA x nFeature_RNA') + guides(colour = guide_legend(override.aes = list(size = 3)))
+scatter_plots <- plot1 + plot2
+scatter_plots
+ggsave(paste0('scatter_plots.png'), plot=scatter_plots, dpi=400, width=12, height=6)
+
+# Density plots
+# Thresholds
+feature_min = 350
+count_min = 500
+mt_threshold = 20
+#mt_threshold = 20
+# Plot
+p1 <- s1.flow.5@meta.data %>% 
+  ggplot(aes(color=orig.ident, x=nFeature_RNA, fill= orig.ident)) + 
+  geom_density(alpha = 0.2) +
+  theme_classic() + 
+  scale_fill_manual(values = custom_palette) +
+  scale_color_manual(values = custom_palette) +
+  scale_x_log10() + 
+  geom_vline(xintercept = feature_min,color="red",linetype="dotted") +
+  theme(plot.title = element_text(hjust=0.5, face="bold")) +
+  theme(legend.position = "none") +
+  ggtitle("nFeature")
+p2 <- s1.flow.5@meta.data %>% 
+  ggplot(aes(color=orig.ident, x=nCount_RNA, fill= orig.ident)) + 
+  geom_density(alpha = 0.2) + 
+  theme_classic() + 
+  scale_fill_manual(values = custom_palette) +
+  scale_color_manual(values = custom_palette) +
+  scale_x_log10() + 
+  geom_vline(xintercept = count_min,color="red",linetype="dotted") +
+  theme(plot.title = element_text(hjust=0.5, face="bold")) +
+  theme(legend.position = "none") +
+  ggtitle("nCount")
+p3 <-s1.flow.5@meta.data %>% 
+  ggplot(aes(color=orig.ident, x=percent.mt,fill=orig.ident)) + 
+  geom_density(alpha = 0.2) + 
+  theme_classic() +
+  scale_fill_manual(values = custom_palette) +
+  scale_color_manual(values = custom_palette) +
+  scale_x_log10(labels = label_comma()) + 
+  geom_vline(xintercept = mt_threshold,color="red",linetype="dotted") +
+  theme(plot.title = element_text(hjust=0.5, face="bold")) +
+  ggtitle("% MT")# +
+  guides(color = guide_legend(title = "Sample"), 
+         fill = guide_legend(title = "Sample"))
+p1 + p2 + p3
+
+density_plots <- p1 + p2 + p3
+ggsave(paste0('density_plots.png'), plot=density_plots, dpi=400, width=15, height=6)
+
+#### Based on these plots, we're going to perform some very light filtering
+
+# Get pre-filter count
+prefilter_count = length(Cells(s1.flow.5))
+
+# Filter
+s1.flow.5@meta.data$keep <- with(s1.flow.5@meta.data, ifelse(nFeature_RNA > feature_min & nCount_RNA > count_min & percent.mt < mt_threshold, TRUE, FALSE))
+s1.flow.5.filtered <- subset(s1.flow.5, subset = keep == TRUE)
+postfilter_count = length(Cells(s1.flow.5.filtered))
+
+# Count
+total = prefilter_count - postfilter_count
+print(paste("Cells removed:", total))
+
+# Print which datasets cells were removed from???
+
+
+#### Now, going back in and reprocessing
+# Remove normalized counts
+s1.flow.5.filtered[["RNA"]]@layers$data <- NULL
+s1.flow.5.filtered[["RNA"]]@layers$scale.data <- NULL
+
+# Log normalization
+s1.flow.5.filtered <- NormalizeData(s1.flow.5.filtered)
+
+# Variable Features
+s1.flow.5.filtered <- FindVariableFeatures(s1.flow.5.filtered, selection.method = "vst", nfeatures = 3000)
+
+# Plot
+top10 <- head(VariableFeatures(s1.flow.5), 10)
+plot1 <- VariableFeaturePlot(s1.flow.5)
+plot2 <- LabelPoints(plot = plot1, points = top10, repel = TRUE)
+plot1+plot2
+ggsave('top_variable_features_filtered.png', plot=plot1 + plot2, width = 10, height = 5, dpi=400)
+
+# Scale
+s1.flow.5.filtered <- ScaleData(s1.flow.5.filtered)
+
+# PCA
+s1.flow.5.filtered <- RunPCA(s1.flow.5.filtered)
+
+# Elbow plot
+ElbowPlot(s1.flow.5.filtered, ndims = 30) # Elbow plot
+ggsave('elbow_plot_filtered.png', width = 6, height = 5, dpi=400)
+
+# Neighbors
+s1.flow.5.filtered <- FindNeighbors(s1.flow.5.filtered, dims = 1:20)
+# UMAP
+s1.flow.5.filtered <- RunUMAP(s1.flow.5.filtered, dims = 1:20) # only do this once
+
+# Inspect umap
+FeaturePlot(s1.flow.5.filtered, features='nFeature_RNA')
+ggsave(paste0('nFeature_RNA_filtered.png'), width = 6, height = 5, dpi=400)
+
+# Split by sample
+FeaturePlot(s1.flow.5, features='nFeature_RNA', split.by = 'orig.ident', ncol=2)
+ggsave(paste0('nFeature_RNA_by_sample_filtered.png'), width = 10, height = 5, dpi=400)
+
+# MT
+FeaturePlot(s1.flow.5, features='percent.mt')
+ggsave(paste('umap_mt_filtered.png', sep=""), width = 6, height = 5, dpi=400)
+
+FeaturePlot(s1.flow.5, features='nCount_RNA')
+ggsave(paste0('nCount_RNA_filtered.png'), width = 6, height = 5, dpi=400)
+
+
+# Clustering
+setwd('umaps')
+# Cluster at various res
+resolutions = c(0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.2, 0.3, 0.4, 0.5)
+for (res in resolutions){
+  # Cluster
+  s1.flow <- FindClusters(s1.flow, resolution=res, cluster.name=paste0('res',res)) # Setting smallest resolution
+  # Plot UMAP
+  DimPlot(s1.flow, group.by = paste0('res',res), alpha = 0.7)
+  ggsave(paste0('res', res, '.png'), width = 6, height = 5, dpi=400)
+}
+
+# Save progress
+saveRDS(s1.flow.5, paste0('/projects/standard/modianoj/shared/walk1195/shineon/Objects/merged_flow_Q3Q4_processed.rds'))
+saveRDS(s1.flow.5, paste0('/projects/standard/modianoj/shared/walk1195/shineon/Objects/merged_flow_Q3Q4_filtered_processed.rds'))
+
+
+
+#### We want to answer the question of if these cells have a normal/stable genome, or if it's very dysregulated
+#### We can do this by running CNV prediction, setting the DHSA_q1016 cells as the reference (from the same dog / experiment as DHSA_q3016)
+#### We're pretty certain these cells are majority HSCs or B cells, so it's okay to set them as the reference
+
+# Print sessionInfo
+sessionInfo()
+
+
+
+
+
+
+
+
+
+############# OLD: DO NOT USE 07.23.26 ############ 
 
 # Reprocess
 s1.flow.5 <- s1.flow.5 %>%

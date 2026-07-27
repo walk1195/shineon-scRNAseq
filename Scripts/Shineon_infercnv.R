@@ -8,9 +8,10 @@
 #############################################################################################
 
 library(infercnv)
-library(ggplot2)
+library(tidyverse)
 library(dplyr)
 library(GenomicRanges)
+library(Seurat)
 
 # Params
 options(future.globals.maxSize = 4 * 1024^3)  # Set to 4 GB
@@ -30,7 +31,6 @@ objDir <- "Objects/"
 s1.flow <- readRDS(glue::glue('{objDir}merged_flow_unintegrated.rds'))
 
 
-
 #############################################################################################
 # InferCNV
 #############################################################################################
@@ -39,14 +39,9 @@ s1.flow <- readRDS(glue::glue('{objDir}merged_flow_unintegrated.rds'))
 # Run 1: flow cells only (3 datasets)
 # --------------------------------------------------------------------
 
-# Read in Q3Q4 datasets and add to seurat object
-
-
-
 # Get gene expr matrix
 # Join layers
 s1.flow <- JoinLayers(s1.flow, assay = "RNA")
-
 # Extract raw expr data
 exp.rawdata <- GetAssayData(s1.flow, assay = "RNA", layer = "counts")
 
@@ -211,25 +206,45 @@ DimPlot(s1.subset, group.by=c('infercnv_subcluster'))
 # Run 2: flow cells + Q3Q4 samples (5 datasets)
 # --------------------------------------------------------------------
 
+# Read in Seurat object
+#s1.flow <- readRDS(glue::glue('{objDir}merged_flow_unintegrated.rds'))
 
+# Using obj from current session
+s1.flow.5 <- readRDS(glue::glue('{projDir}/Objects/merged_flow_Q3Q4_filtered_processed.rds'))
+
+# Inspect cell counts
+table(s1.flow.5$orig.ident)
+
+# Downsample DHSA_2101_Q3Q4, but make sure we retain Q3 cells
+set.seed(123)
+keep_q3 <- WhichCells(s1.flow.5, expression = orig.ident == "DHSA_2101_Q3Q4" & quadrant == "q3")
+other <- WhichCells(s1.flow.5, expression = orig.ident == "DHSA_2101_Q3Q4" & quadrant != "q3")
+s1.flow.5.subset <- subset(
+  s1.flow.5,
+  cells = c(
+    WhichCells(s1.flow.5, expression = orig.ident != "DHSA_2101_Q3Q4"),
+    keep_q3,
+    sample(other, 1000 - length(keep_q3))))
 
 # Get gene expr matrix
 # Join layers
-s1.flow <- JoinLayers(s1.flow, assay = "RNA")
+#s1.flow.5 <- JoinLayers(s1.flow.5, assay = "RNA")
 
 # Extract raw expr data
-exp.rawdata <- GetAssayData(s1.flow, assay = "RNA", layer = "counts")
+exp.rawdata <- GetAssayData(s1.flow.5, assay = "RNA", layer = "counts")
 
-
-# Check subset distribution
-table(s1.flow$orig.ident)
 
 #### Create annotation file -- col1=cell_names, col2=cell_type labels
-Idents(s1.flow) <- s1.flow$blue_raw
-annotations <- data.frame(cell_type = Idents(s1.flow), sample = s1.flow$orig.ident)
-annotations$infercnv_group <- ifelse(annotations$cell_type == "B-cells", "B-cells", annotations$sample)
+Idents(s1.flow.5) <- s1.flow.5$scibet
+
+annotations_all <- data.frame(scibet = Idents(s1.flow.5), sample = s1.flow.5$orig.ident, blue=s1.flow.5$blue_pruned, immgen=s1.flow.5$immgen_pruned)
+#annotations$infercnv_group <- ifelse(annotations$cell_type == "B-cells", "B-cells", annotations$sample)
 # Clean up
 annotations <- annotations[, !(colnames(annotations) %in% c("cell_type", "sample")), drop=F]
+
+sample_groups <- data.frame(sample=s1.flow.5$orig.ident)
+
+
 
 #### Create object
 # First grab list of all chrs
@@ -245,10 +260,10 @@ options("preferRaster" = FALSE) # no raster for plotting heatmaps
 
 print('Generating infercnv object .....')
 infercnv_obj = CreateInfercnvObject(raw_counts_matrix=exp.rawdata, # Raw counts
-                                    annotations_file=annotations, # Cell type annotations
+                                    annotations_file=sample_groups, # Cell type annotations
                                     delim="\t",
                                     gene_order_file="/projects/standard/modianoj/shared/walk1195/orbit/hank/Infercnv/Scripts/gene_positions.txt", # Gene positions
-                                    ref_group_names="B-cells",
+                                    ref_group_names="DHSA_q1016",
                                     min_max_counts_per_cell = c(50, +Inf), # lowering from default 100 to 50
                                     chr_exclude = chrs_to_exclude) # Customized chr list excluding certain chrs
 
@@ -263,16 +278,20 @@ infercnv_obj = CreateInfercnvObject(raw_counts_matrix=exp.rawdata, # Raw counts
 
 # Set output dir
 outDir = "/scratch.global/walk1195/shineon/Infercnv/"
-dir.create(outDir)
+dir.create(outDir, recursive = T)
+
+# Read in obj from previous run
+#infercnv_obj <- readRDS(glue::glue('{outDir}preliminary.infercnv_obj'))
+
 
 infercnv_obj = infercnv::run(infercnv_obj,
                              cutoff=0.1, # Recommended for 10x Genomics data
                              out_dir=outDir, # set output dir
                              cluster_by_groups=TRUE, # clustering by cell type?
-                             #  up_to_step=15,
+                             up_to_step=15,
                              denoise=TRUE,
                              HMM=TRUE,
-                             leiden_resolution = 0.01, # Reduced for less subclustering
+                             leiden_resolution = 0.0001, # Reduced for less subclustering
                              num_threads=32) # Optimize compute time
 
 
