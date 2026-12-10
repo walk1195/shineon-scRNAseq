@@ -33,32 +33,42 @@ options("preferRaster" = FALSE) # no raster for plotting heatmaps
 
 #### Set file paths
 objDir <- "/projects/standard/modianoj/shared/walk1195/shineon/Objects/"
-outDir <- "/scratch.global/walk1195/shineon/Infercnv2/"
+outDir <- "/scratch.global/walk1195/shineon/Infercnv3/"
 
 # Create output dir and set as wd
 dir.create(file.path(outDir), showWarnings = FALSE) # Suppress warning if dir already exists
 setwd(outDir)
 
 #### Read in large seurat object
-s1 <- readRDS(paste0(objDir, 'merged_flow_Q3Q4_filtered_processed.rds')) # with D49
+#s1 <- readRDS(paste0(objDir, 'merged_flow_Q3Q4_filtered_processed.rds')) # with D49
+
+s1 <- readRDS(paste0(objDir, 'merged_flow_unintegrated.rds')) # with D49
 
 ############################################################################################################
 
 #### Downsample DHSA_2101_Q3Q4, but make sure we retain Q3 cells
-set.seed(123)
-keep_q3 <- WhichCells(s1, expression = orig.ident == "DHSA_2101_Q3Q4" & quadrant == "q3")
-other <- WhichCells(s1, expression = orig.ident == "DHSA_2101_Q3Q4" & quadrant != "q3")
-s1 <- subset(
-  s1,
-  cells = c(
-    WhichCells(s1, expression = orig.ident != "DHSA_2101_Q3Q4"),
-    keep_q3,
-    sample(other, 1000 - length(keep_q3))))
+#set.seed(123)
+#keep_q3 <- WhichCells(s1, expression = orig.ident == "DHSA_2101_Q3Q4" & quadrant == "q3")
+#other <- WhichCells(s1, expression = orig.ident == "DHSA_2101_Q3Q4" & quadrant != "q3")
+#s1 <- subset(
+#  s1,
+#  cells = c(
+#    WhichCells(s1, expression = orig.ident != "DHSA_2101_Q3Q4"),
+#    keep_q3,
+#    sample(other, 1000 - length(keep_q3))))
 
 #### Create object
 
-# Get annotations
-sample_groups <- data.frame(sample=s1$orig.ident)
+### Get annotations
+# 1) sample only
+# annotations <- data.frame(sample=s1$orig.ident)
+
+# 2) cell type + sample
+    # col1=cell_names, col2=cell_type labels
+Idents(s1) <- s1$blue_raw
+annotations <- data.frame(cell_type = Idents(s1), sample = s1$orig.ident)
+annotations$infercnv_group <- ifelse(annotations$cell_type == "B-cells", "B-cells", annotations$sample)
+annotations <- annotations[, !(colnames(annotations) %in% c("cell_type", "sample")), drop=F] # Clean up
 
 # Extract raw expr data
 exp.rawdata <- GetAssayData(s1, assay = "RNA", layer = "counts")
@@ -76,11 +86,12 @@ options("preferRaster" = FALSE) # no raster for plotting heatmaps
 
 print('Generating infercnv object .....')
 infercnv_obj = CreateInfercnvObject(raw_counts_matrix=exp.rawdata, # Raw counts
-                                    annotations_file=sample_groups, # Cell type annotations
+                                    annotations_file=annotations, # Cell type annotations
                                     delim="\t",
                                     gene_order_file="/projects/standard/modianoj/shared/walk1195/orbit/hank/Infercnv/Scripts/gene_positions.txt", # Gene positions
                                     #ref_group_names="DHSA_q1016",
-                                    ref_group_names="DHSA_q3016",
+                                    #ref_group_names="B-cells",
+                                    ref_group_names="DHSA_q1016",
                                     min_max_counts_per_cell = c(50, +Inf), # lowering from default 100 to 50
                                     chr_exclude = chrs_to_exclude) # Customized chr list excluding certain chrs
 
@@ -127,8 +138,8 @@ s1 <- add_to_seurat(seurat_obj = s1,
                            infercnv_output_path = outDir)
 
 # Save subsetted object with cnv details
-obj_name = 'merged_flow_Q3Q4_infercnv_object.rds'
-saveRDS(s1, paste0(outDir, obj_name))
+#obj_name = 'merged_flow_unintegrated_cnv.rds'
+#saveRDS(s1, paste0(outDir, obj_name))
 
 
 message('InferCNV complete.')

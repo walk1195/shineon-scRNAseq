@@ -43,12 +43,13 @@ gc() # free up memory
 # ------------------------------------------------------
 projDir <- getwd()
 objDir <- "Objects/"
+resDir <- 'Figures/ISLB/'
 
 # ------------------------------------------------------
 # Read in processed data
 # ------------------------------------------------------
 # Read in sample list
-samples <- readLines(paste0(projDir, '/samples.txt'))
+samples <- readLines(paste0(projDir, '/inputs/samples.txt'))
 
 # Set named color vector
 custom_palette <- c('#8dd3c7', '#fb8072', '#bebada', '#fdb462', '#596bc7', '#bbe473', '#bc80bd', '#a3ceee', '#73b064', '#fccde5', '#c0511d', '#ffe954')
@@ -67,6 +68,9 @@ for (sample in samples) {
 
 # Flow cells only
 s1.flow <- readRDS(glue::glue('{objDir}merged_flow_unintegrated.rds'))
+
+# Flow cells, including Q4
+s1.flow <- readRDS(glue::glue('{objDir}merged_flow_Q3Q4_filtered_processed.rds'))
 
 # All sampled integrated
 s1.merged <- readRDS(glue::glue('{objDir}merged_integrated.rds'))
@@ -1668,6 +1672,142 @@ saveRDS(s1.flow.5, paste0('/projects/standard/modianoj/shared/walk1195/shineon/O
 
 
 
+##################################################################
+# Inspecting platelet markers for Q3
+##################################################################
+
+# Platelet markers
+FeaturePlot(s1.flow, features=c('PPBP', 'GP9', 'TUBB1', 'GNG11')) # CXCL7 (PPBP), CD42A (GP9)
+
+Idents(s1.flow) <- s1.flow$hpca_fine_raw
+plat <- subset(s1.flow, subset = hpca_fine_pruned == "Platelets")
+VlnPlot(plat, c("nFeature_RNA","nCount_RNA","percent.mt"), pt.size = 0.1)
+
+
+# General markers
+
+Idents(s1.flow) <- s1.flow$orig.ident
+DotPlot(s1.flow, features = c("PTPRC","CD34","KIT","PECAM1","CD68","ITGA2B", 'ITGB3', "PPBP", 'GP9', 'TUBB1')) + RotatedAxis()
+
+### Nicer dotplot ###
+feats <- c("PTPRC","CD34","KIT","PECAM1","CD68","ITGAV","ITGB3","PPBP","GP9","TUBB1", 'CCL14', 'TREM2')
+feats <- intersect(feats, rownames(s1.flow))   # ITGB3 may be named differently in the dog annotation
+highlight <- c("CD34","KIT","ITGAV","ITGB3")
+
+p <- DotPlot(s1.flow, features = feats, group.by = "orig.ident") + RotatedAxis()
+
+# Axis label order must match the order ggplot draws them
+x_lvls <- levels(factor(p$data$features.plot))
+y_lvls <- levels(factor(p$data$id))
+
+x_cols <- ifelse(x_lvls %in% highlight, "red", "black")
+y_cols <- custom_palette[y_lvls]   # works if `cols` is a named vector (names = orig.ident values)
+
+p + scale_color_viridis_c(option = "viridis", name = "Avg. expression") +
+  labs(x = "Genes", y = NULL) +
+  theme(
+    axis.text.x  = element_text(size = 14, colour = x_cols, face = ifelse(x_lvls %in% highlight, "bold", "plain")),
+    axis.text.y  = element_text(size = 15, colour = y_cols, face = "bold"),
+    axis.title.x = element_text(size = 16),
+    axis.title.y = element_blank())
+ggsave(paste0(resDir, 'dotplot_marker_genes.png'), dpi=400, height=7, width=8)
+
+
+##################################################################
+# General find markers
+##################################################################
+
+markers <- FindAllMarkers(s1.flow, group.by = 'orig.ident', only.pos = T)
+
+# Filter
+top10 <- markers %>%
+  filter(avg_log2FC > 1) %>%
+  group_by(cluster) %>%
+  slice_max(order_by = avg_log2FC, n = 10)
+
+
+# Now find markers based on clusters
+markers.cluster <- FindAllMarkers(s1.flow, group.by = 'res0.1', only.pos = T)
+
+# Filter
+top10.cluster <- markers.cluster %>%
+  filter(avg_log2FC > 1) %>%
+  group_by(cluster) %>%
+  slice_max(order_by = avg_log2FC, n = 10)
+
+
+### Plot top markers as a heatmap
+clusters <- as.character(s1.flow$res0.1[match(cells, colnames(s1.flow))])
+ord <- order(clusters)
+mat <- mat[, ord]
+clusters <- clusters[ord]
+
+cluster_cols <- setNames(rand_color(length(unique(clusters))), unique(clusters))
+
+ha <- HeatmapAnnotation(
+  Cluster = clusters,
+  col = list(Cluster = cluster_cols)
+)
+
+Heatmap(mat, name = "Expression", top_annotation = ha,
+        show_column_names = FALSE, show_row_names = TRUE,
+        cluster_rows = F, cluster_columns = FALSE,
+        column_split = clusters)
+
+### Expression of both
+
+mat <- GetAssayData(s1.flow, assay = "RNA", layer = "data")[
+  c('EZH2', 'FGFR1', 'VEGFC', 'NRG1'), ]
+
+mat <- GetAssayData(s1.flow, assay = "RNA", layer = "data")[
+  c("ITGAV", "ITGB3"), ]
+
+# Order cells by cell type
+cells <- rownames(s1.flow@meta.data)[order(s1.flow$orig.ident)]
+mat <- as.matrix(mat[, cells])
+
+ann <- data.frame(orig.ident = s1.flow$orig.ident[match(cells, colnames(s1.flow))],
+                  row.names = cells)
+
+custom_palette2 <- list(orig.ident = c(
+  DHSA_q1016 = "#8dd3c7",
+  DHSA_q1019 = "#fb8072",
+  DHSA_q3016 = "#bebada"))
+
+png(paste0(resDir,"integrin_heatmap.png"), width = 3000, height = 2000, res = 400)
+pheatmap(mat, cluster_rows = F, cluster_cols = F,
+         show_colnames = FALSE, scale = "row",
+         annotation_col = ann,
+         annotation_colors = custom_palette2,
+         fontsize_row = 12,
+         color = colorRampPalette(c("blue", "white", "red"))(100))
+dev.off()
+
+# # Barplot showing proportion of cells expressing both
+# df <- FetchData(s1.flow, vars =  c("ITGB3", "ITGAV", "orig.ident"))
+# df$double_pos <- df$ITGB3 > 0 & df$ITGAV > 0
+# prop_df <- df %>%
+#   group_by(orig.ident) %>%
+#   summarise(percent_double = mean(double_pos) * 100)
+# 
+# ggplot(prop_df, aes(x = reorder(orig.ident, percent_double),
+#                     y = percent_double, fill=orig.ident)) +
+#   scale_fill_manual(values = custom_palette, name='Sample') +
+#   geom_col(color = "black") +
+#   labs(
+#     x = "Cell type",
+#     y = "% double-positive cells",
+#     title = "ITGB3/ITGAV Co-Expression"
+#   ) +
+#   theme_classic()
+# ggsave('integrin_coexpression_barplot.png', dpi=400, height=7, width=8)
+
+
+##################################################################
+# UMAP of ITGB3/ITGAV expression
+##################################################################
+
+
 #### We want to answer the question of if these cells have a normal/stable genome, or if it's very dysregulated
 #### We can do this by running CNV prediction, setting the DHSA_q1016 cells as the reference (from the same dog / experiment as DHSA_q3016)
 #### We're pretty certain these cells are majority HSCs or B cells, so it's okay to set them as the reference
@@ -1679,91 +1819,6 @@ sessionInfo()
 
 
 
-
-
-
-
-############# OLD: DO NOT USE 07.23.26 ############ 
-
-# Reprocess
-s1.flow.5 <- s1.flow.5 %>%
-  NormalizeData() %>%
-  FindVariableFeatures()  %>%
-  ScaleData()  %>%
-  RunPCA()
-
-# Inspect PCA
-ElbowPlot(s1.flow.5, ndims = 50) # Elbow plot
-ggsave('elbow_plot.png', width = 6, height = 5, dpi=400)
-
-# Neighbors & UMAP
-s1.flow.5 <- FindNeighbors(s1.flow.5, dims = 1:20)
-# UMAP
-s1.flow.5 <- RunUMAP(s1.flow.5, dims = 1:20) 
-
-
-# Plot by sample
-DimPlot(s1.flow.5, group.by='orig.ident') + ggtitle("Samples")
-ggsave('umap_20_pcs.png', width = 6, height = 5, dpi=400)
-
-
-# Running integration
-# Split data
-s1.flow.5[["RNA"]] <- split(s1.flow.5[["RNA"]], f = s1.flow.5$orig.ident)
-
-# Run integration
-s1.flow.5 <- IntegrateLayers(object = s1.flow.5, method = HarmonyIntegration, orig.reduction = "pca", new.reduction = "harmony")
-
-# Rejoin layers after integration
-s1.flow.5[["RNA"]] <- JoinLayers(s1.flow.5[["RNA"]])
-
-
-# Neighbors
-s1.flow.5 <- FindNeighbors(s1.flow.5, reduction = "harmony", dims = 1:20)
-
-# UMAP
-s1.flow.5 <- RunUMAP(s1.flow.5, reduction = "harmony", dims = 1:20, reduction.name = 'umap.harmony')
-
-# Plot by sample
-DimPlot(s1.flow.5, group.by='orig.ident', reduction='umap.harmony')
-
-# Clustering -- skipping for now
-# dir.create('umaps')
-resolutions = c(0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.2, 0.3,  0.4,  0.5)
-for (res in resolutions){
-  # Cluster
-  s1.merged <- FindClusters(s1.merged, resolution=res, cluster.name=paste0('res',res)) # Setting smallest resolution
-  # Plot UMAP
-  DimPlot(s1.merged, reduction = "umap.harmony", group.by = paste0('res',res), alpha = 0.7)
-  ggsave(paste0('umaps/clusters_', res, '.png'), width = 6, height = 5, dpi=400)
-}
-
-# Inspecting visualizations
-VlnPlot(s1.flow.5, features='nFeature_RNA', group.by='orig.ident', cols=custom_palette)
-ggsave('violin_nFeature_RNA.png', width = 7, height = 5, dpi=400)
-
-DimPlot(s1.flow.5, group.by='orig.ident', cols=custom_palette) + ggtitle('Samples')
-ggsave('umap_by_sample.png', width = 6, height = 5, dpi=400)
-
-
-DimPlot(s1.flow.5, group.by='orig.ident', split.by='orig.ident', cols=custom_palette, ncol=3) + ggtitle('Samples (split)') +
-  labs(x='UMAP1', y='UMAP2') +
-  theme_classic() +
-  theme(plot.title = element_text(face = 'bold'))
-ggsave('umap_by_sample_split.png', width = 8, height = 6, dpi=400)
-
-
-DimPlot(s1.flow.5, group.by='immgen_pruned', split.by='orig.ident', cols = blue_cols, ncol=3) + ggtitle('Immgen (split)') +
-  labs(x='UMAP1', y='UMAP2') +
-  theme_classic() +
-  theme(plot.title = element_text(face = 'bold'))
-ggsave('umap_by_immgen_split.png', width = 8, height = 6, dpi=400)
-
-DimPlot(s1.flow.5, group.by='blue_pruned', split.by='orig.ident', cols = blue_cols, ncol=3) + ggtitle('Blue Encode (split)') +
-  labs(x='UMAP1', y='UMAP2') +
-  theme_classic() +
-  theme(plot.title = element_text(face = 'bold'))
-ggsave('umap_by_blue_encode_split.png', width = 8, height = 6, dpi=400)
 
 
 

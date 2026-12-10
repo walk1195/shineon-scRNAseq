@@ -11,6 +11,9 @@ slurm-*.out
 # Ignore worklog
 worklog.md
 
+# For now ignore GCESS
+GCESS/*
+
 # ---------------------------------------------------------------------
 # From https://github.com/github/gitignore/blob/master/R.gitignore
 # ---------------------------------------------------------------------
